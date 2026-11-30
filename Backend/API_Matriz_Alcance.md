@@ -23,8 +23,6 @@ y la actividad. **No significa lo mismo en cada actividad:**
 | POST | `/api/v1/matriz-alcance?proyecto=…&actividad=…` | Varios NICs a la vez |
 | GET | `/api/v1/matriz-alcance/{nic}?proyecto=…&actividad=…` | Un solo NIC |
 
-Los porcentajes se actualizan una vez al día, en la madrugada.
-
 ## Proyecto y actividad (obligatorios)
 
 Los dos van en la URL, en las dos rutas. Si falta alguno, responde `422`.
