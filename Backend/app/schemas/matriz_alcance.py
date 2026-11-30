@@ -37,7 +37,7 @@ class RecomendacionNic(BaseModel):
 class ConsultaMatrizResponse(BaseModel):
     solicitados: int
     encontrados: int
-    # No están en dbanalitica.recomendacion_aire_scr: no hay nada que recomendarles.
+    # Sin gestiones en ese proyecto y actividad: no hay nada que recomendarles.
     no_encontrados: list[str]
     # En el orden pedido. Solo el % del alcance recomendado: el detalle (cuál alcance, otras canastas,
     # propensión, deuda) queda en la vista para quien lo necesite, no en la API.

@@ -120,6 +120,26 @@ def get_matriz_alcance_service() -> MatrizAlcanceService:
 
 MatrizAlcanceDep = Annotated[MatrizAlcanceService, Depends(get_matriz_alcance_service)]
 
+PROYECTOS_MATRIZ: tuple[str, ...] = ("aire", "electrohuila")
+
+
+def get_matriz_destino(
+    # Sin valor por defecto a propósito: con dos proyectos, asumir uno respondería con la matriz
+    # equivocada a quien olvide el parámetro, y un NIC de un proyecto puede existir en el otro.
+    proyecto: str = Query(..., description="Proyecto: aire o electrohuila"),
+    actividad: str = Query(..., description="Actividad: scr, cobros o cobro"),
+) -> tuple[str, str]:
+    p = proyecto.strip().lower()
+    if p not in PROYECTOS_MATRIZ:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Proyecto inválido: {proyecto!r}. Válidos: {', '.join(PROYECTOS_MATRIZ)}",
+        )
+    return p, _normalizar_actividad(actividad.strip())
+
+
+MatrizDestinoDep = Annotated[tuple[str, str], Depends(get_matriz_destino)]
+
 
 @lru_cache
 def get_balanza_service() -> BalanzaService:

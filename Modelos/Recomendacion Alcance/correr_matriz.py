@@ -26,6 +26,8 @@ from matriz import calcular_hoy  # noqa: E402
 
 TABLA = 'matriz_alcance'
 ESQUEMA = 'dbanalitica'
+# La tabla la comparten varios proyectos: esta corrida solo escribe y borra lo de Aire SCR.
+PROYECTO, ACTIVIDAD = 'aire', 'scr'
 
 
 def filas_para_tabla(matriz: pd.DataFrame, motivos: pd.Series, corte: pd.Timestamp) -> pd.DataFrame:
@@ -38,6 +40,7 @@ def filas_para_tabla(matriz: pd.DataFrame, motivos: pd.Series, corte: pd.Timesta
     fuera = pd.DataFrame({'nic': motivos.index, 'motivo_exclusion': motivos.values})
     t = pd.concat([t, fuera], ignore_index=True)
     t['calculado_al'] = corte.date()
+    t['proyecto'], t['actividad'] = PROYECTO, ACTIVIDAD
     return t
 
 
@@ -54,7 +57,8 @@ def main() -> None:
 
     # Una sola transacción: si algo falla a mitad, queda la matriz de ayer entera.
     with engine.begin() as c:
-        c.execute(text(f'DELETE FROM {ESQUEMA}.{TABLA}'))
+        c.execute(text(f'DELETE FROM {ESQUEMA}.{TABLA} WHERE proyecto = :p AND actividad = :a'),
+                  {'p': PROYECTO, 'a': ACTIVIDAD})
         t.to_sql(TABLA, c, schema=ESQUEMA, if_exists='append', index=False,
                  method='multi', chunksize=2000, dtype={'pct_por_alcance': JSONB})
     print(json.dumps({'calculado_al': str(corte.date()), 'recomendados': len(matriz),

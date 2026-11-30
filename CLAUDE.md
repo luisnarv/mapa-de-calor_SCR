@@ -43,7 +43,10 @@ pedir que se lea.
 | `Backend/migraciones/` | Los `.sql` del esquema, numerados. Se aplican a mano; no hay Alembic. |
 | `Frontend/dashboard/` | Tablero Next.js: mapa de calor, paneles y el chat. |
 | `Modelos/Recomendacion Social/` | Modelo CatBoost de riesgo social (predice agresividad del cliente). |
-| `Modelos/Recomendacion Alcance/` | Matriz de alcance: CatBoost que da el % de efectividad por alcance. `correr_matriz.py` la recalcula a diario en `dbanalitica.matriz_alcance`. |
+| `Modelos/Recomendacion Alcance/` | Matriz de alcance de Aire SCR: CatBoost que da el % de efectividad por alcance. `correr_matriz.py` la recalcula a diario en `dbanalitica.matriz_alcance`. |
+| `Modelos/Recomendacion Alcance ELECTROHUILA/` | La misma matriz para Electrohuila SCR, sobre `historico_electrohuila`. `entrenar_final.py` (mensual) y `correr_matriz.py` (diario); corre con el `.venv` y el `.env` de la de Aire. |
+| `Modelos/Recomendacion Cobro/` | Matriz de cobro de Aire: CatBoost propio con el % de que la cuenta pague si se la visita. Sus variables las arma `variables_cobro.py`, que vino del servicio de propensión cuando su v3 lo borró: ya no depende de esa carpeta. `entrenar_final.py` (mensual) y `correr_matriz.py` (diario) llenan `matriz_alcance` (`aire/cobros`); corre con el `.venv` y el `.env` de la de Aire. |
+| `Modelos/informe_backtest/` | Informe HTML del backtest de la matriz: **un solo archivo con todos los proyectos** y un selector arriba (`informe_html.py [mes]` → `salidas/informe_backtest_<mes>.html`). Lo propio de cada proyecto es solo su función `cargar_*`; `plantilla_informe.html` es el molde vacío, no el informe. |
 | `.github/workflows/etl.yml` | Cron del ETL. **Debe vivir en la raíz**: GitHub solo lee ahí. |
 
 ## Reglas del dominio que no son obvias
@@ -136,6 +139,14 @@ pedir que se lea.
   pasado, no una asignación óptima: no reparte carga ni conoce disponibilidad;
   por eso reporta cuánto tiene YA ese técnico en el archivo completo, para que
   se note si el mismo nombre sale repetido y corre riesgo de saturarse.
+- **`dbanalitica.matriz_alcance` la comparten proyectos y actividades** (aire /
+  electrohuila, scr / cobros; llave `proyecto, actividad, nic`). Cada corrida
+  diaria borra y escribe **solo lo suyo**: un `DELETE` sin ese filtro borraría la
+  matriz de los demás. En el servicio, `proyecto` y `actividad` son obligatorios a
+  propósito —un NIC puede existir en los dos proyectos y un default respondería con
+  la matriz equivocada—, y una combinación solo se habilita en
+  `MATRICES_DISPONIBLES` cuando su corrida ya llena la tabla: antes respondería que
+  ningún NIC existe, que es falso.
 - **`Backend/app/core/etl_sql.py` no se usa.** Es la réplica en SQL de las reglas
   del ETL, guardada como base de una futura vista materializada.
 
@@ -164,7 +175,19 @@ cd Etl && python run_etl.py
   Solo devuelve `pct_recomendado` por NIC, pero deja ver qué NICs tienen gestiones
   de SCR. Lee `dbanalitica.matriz_alcance_completa`, que solo está al día si corre
   a diario `Modelos/Recomendacion Alcance/correr_matriz.py`; ese cron todavía no
-  está montado en el servidor.
+  está montado en el servidor, y tampoco el de Electrohuila.
+- La matriz de cobro (`Modelos/Recomendacion Cobro/correr_matriz.py`) tampoco tiene cron en el
+  servidor: el % de `aire/cobros` es el del día en que alguien la corrió a mano. Y ese % supone que
+  la visita es ese día, así que envejece más rápido que el de SCR.
+- **El % de `aire/cobros` cargado el 2026-11-27 no es confiable.** En `dbanalitica.historico_balanza`,
+  `periodo = 202610` trae `deuda_total` y `num_facturas` vacías en el 99,9 % de las cuentas, y la matriz
+  las usa como «mes anterior» para predecir noviembre: con ese hueco su AUC cae de 0,915 a ~0,70 y
+  sobreestima el pago (63 % contra 45 %). Decisión del 2026-11-30: no reentrenar, esperar a que se
+  recargue esa balanza. Cuando llegue, basta volver a correr `correr_matriz.py` (sin reentrenar). Desde
+  diciembre el mes anterior ya es noviembre, que está completo.
+- `dbanalitica.historico_electrohuila` no se actualiza desde el 2026-10-14: la
+  matriz de Electrohuila da lo mismo cada día hasta que alguien vuelva a cargar
+  esa tabla (su `calculado_al` lo delata).
 - Los endpoints de lectura del feedback (`GET /api/v1/feedback`) tampoco tienen
   autenticación, y ahí sí hay conversaciones completas de usuarios.
 - El ciclo de leer votos, diagnosticar con la traza y convertirlos en casos de

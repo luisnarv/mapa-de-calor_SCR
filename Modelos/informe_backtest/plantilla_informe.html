@@ -10,6 +10,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:1240px;margin:0 auto;padding:18px 14px 50px}h1{font-size:23px;margin:4px 0}h2{font-size:17px;margin:28px 0 8px}h3{font-size:14px;margin:0}
 .sub{color:var(--mut);font-size:13px}.nav{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);z-index:5;display:flex;gap:6px;margin-top:8px}
+.nav select{padding:4px 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600}
 .nav a{color:var(--ink);text-decoration:none;padding:4px 11px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px}
 .grid{display:grid;gap:10px}.g5{grid-template-columns:repeat(6,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
 @media(max-width:900px){.g5{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
@@ -31,9 +32,9 @@ tr.r:hover{background:var(--bluebg);cursor:pointer}.det td{background:var(--bg);
 </head>
 <body>
 <div class="wrap">
-<h1>Matriz de alcance · AIRE SCR · __MES__</h1>
+<h1>Matriz de alcance · <span id="tit"></span> · __MES__</h1>
 <div class="sub" id="sub"></div>
-<div class="nav"><a href="#vars">Variables que más pesan</a><a href="#casos">Casos</a></div>
+<div class="nav"><select id="fProy" aria-label="Proyecto"></select><a href="#vars">Variables que más pesan</a><a href="#casos">Casos</a></div>
 <div class="grid g5" id="kpis" style="margin-top:12px"></div>
 
 <h2 id="vars">Variables que más pesan en el modelo</h2>
@@ -56,20 +57,28 @@ tr.r:hover{background:var(--bluebg);cursor:pointer}.det td{background:var(--bg);
 <script>
 /*DATOS*/
 const $=s=>document.querySelector(s),nf=x=>Math.round(x).toLocaleString('es-CO'),pc=(x,d=0)=>(x*100).toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d})+' %';
-const K=D.kpi;
-$('#sub').textContent=`${K.desde} a ${K.hasta} · suspensiones SCR (${K.tipos}) · modelo entrenado hasta ${K.corte} (no vio __MES_MIN__)`;
+// TODOS = {"aire/scr": {...}, "electrohuila/scr": {...}}: un proyecto a la vez en D.
+let D,K,R;
+const heat=v=>{if(v==null)return '';const t=Math.max(0,Math.min(1,(v-.4)/.55)),h=Math.round(t*125);return `background:hsla(${h},65%,45%,.22)`};
+const cell=(ef,n)=>n?`<span class="pct" style="${heat(ef/n)}">${pc(ef/n)}</span>`:'—';
+Object.entries(TODOS).forEach(([k,v])=>$('#fProy').insertAdjacentHTML('beforeend',`<option value="${k}">${v.titulo}</option>`));
+function proyecto(clave){D=TODOS[clave];K=D.kpi;R=D.rows;
+$('#tit').textContent=D.titulo;
+$('#sub').textContent=`${K.desde} a ${K.hasta} · ${K.universo} · modelo entrenado hasta ${K.corte} (no vio __MES_MIN__)`;
 $('#kpis').innerHTML=[['Órdenes con historial',nf(K.n),`${nf(K.nics)} NICs · ${nf(K.sin_hist)} sin historial (sin %)`],['Efectivas',`<span class="ok">${nf(K.ef)}</span>`,pc(K.real,1)],['Fallidas',`<span class="bad">${nf(K.fa)}</span>`,pc(1-K.real,1)],
  ['Modelo dijo (promedio)',pc(K.modelo,1),`Real ${pc(K.real,1)} · AUC ${K.auc.toLocaleString('es-CO',{maximumFractionDigits:3})}`],['Histórico (hasta __PREV_ABR__)',nf(K.h_n),`${pc(K.h_ef/K.h_n,1)} efectivas`],['Poco historial (1–2 previas)',nf(K.lh.n),`Modelo ${pc(K.lh.modelo,1)} · Real ${pc(K.lh.real,1)}`]]
  .map(k=>`<div class="card kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="n">${k[2]}</div></div>`).join('');
-const heat=v=>{if(v==null)return '';const t=Math.max(0,Math.min(1,(v-.4)/.55)),h=Math.round(t*125);return `background:hsla(${h},65%,45%,.22)`};
-const cell=(ef,n)=>n?`<span class="pct" style="${heat(ef/n)}">${pc(ef/n)}</span>`:'—';
 const mx=Math.max(...D.vars.map(v=>v.imp));
 $('#varsGrid').innerHTML=D.vars.map((v,i)=>`<div class="card"><div class="vh"><div><h3>${i+1}. ${v.nombre}</h3><div class="imp" style="width:${v.imp/mx*180}px"></div></div><div class="sub">peso ${v.imp.toLocaleString('es-CO')}</div></div>
 <table class="tbl"><thead><tr><th>Banda</th><th class="r">Hist. ✓ / ✗</th><th class="r">Hist. % ✓</th><th class="r">__MES_ABR__ ✓ / ✗</th><th class="r">__MES_ABR__ % ✓</th><th class="r">Modelo</th></tr></thead><tbody>
 ${v.bands.map(b=>`<tr><td>${b.k}</td><td class="r"><span class="ok">${nf(b.h_ef)}</span> / <span class="bad">${nf(b.h_n-b.h_ef)}</span></td><td class="r">${cell(b.h_ef,b.h_n)}</td><td class="r"><span class="ok">${nf(b.o_ef)}</span> / <span class="bad">${nf(b.o_n-b.o_ef)}</span></td><td class="r">${cell(b.o_ef,b.o_n)}</td><td class="r">${b.o_p==null?'—':pc(b.o_p)}</td></tr>`).join('')}</tbody></table></div>`).join('');
-const R=D.rows,I={nic:0,f:1,mun:2,zona:3,p:4,real:5,caus:6,ef:7,fa:8,efh:9,fact:10,deuda:11,brig:12,tipo:13,vv:14,prev:15};
+// Filtros a cero: los municipios y causas de un proyecto no existen en el otro.
+['q','fReal','fTipo','fHist'].forEach(id=>$('#'+id).value='');
+$('#fMun').innerHTML='<option value="">Todos los municipios</option>';$('#fCausa').innerHTML='<option value="">Todas las causas</option>';
 [...new Set(R.map(r=>r[I.mun]))].sort().forEach(m=>$('#fMun').insertAdjacentHTML('beforeend',`<option>${m}</option>`));
 [...new Set(R.map(r=>r[I.caus]).filter(Boolean))].sort().forEach(m=>$('#fCausa').insertAdjacentHTML('beforeend',`<option>${m}</option>`));
+filt()}
+const I={nic:0,f:1,mun:2,zona:3,p:4,real:5,caus:6,ef:7,fa:8,efh:9,fact:10,deuda:11,brig:12,tipo:13,vv:14,prev:15};
 const H=[['NIC','nic'],['Fecha','f'],['Municipio','mun'],['Modelo','p'],['Real','real'],['Previas del NIC ✓ / ✗','ef'],['Efect. previa','efh'],['Facturas','fact'],['Deuda','deuda'],['Brigada','brig'],['Causa real','caus']];
 $('#tbl thead').innerHTML='<tr>'+H.map(h=>`<th data-k="${h[1]}">${h[0]}</th>`).join('')+'</tr>';
 let sk='p',dir=-1,page=0,view=[];const PS=100;
@@ -87,7 +96,8 @@ $('#tbl tbody').addEventListener('click',e=>{const tr=e.target.closest('tr.r');i
 $('#tbl thead').addEventListener('click',e=>{const k=e.target.closest('th')?.dataset.k;if(!k)return;dir=sk===k?-dir:-1;sk=k;filt()});
 ['q','fReal','fTipo','fMun','fCausa','fHist'].forEach(id=>$('#'+id).addEventListener('input',filt));
 $('#prev').onclick=()=>{if(page>0){page--;draw()}};$('#next').onclick=()=>{if((page+1)*PS<view.length){page++;draw()}};
-filt();
+$('#fProy').addEventListener('change',e=>proyecto(e.target.value));
+proyecto($('#fProy').value);
 </script>
 </body>
 </html>

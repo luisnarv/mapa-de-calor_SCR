@@ -108,8 +108,8 @@ uvicorn app.main:app --reload
 | POST | `/api/v1/openai/chat/stream` | Igual, por trozos vía SSE (`data: {"delta": …}`, cierra con `data: [DONE]`) |
 | POST | `/api/v1/ordenes/cargar` | Sube el Excel/CSV de órdenes por ejecutar y devuelve su id |
 | GET | `/api/v1/ordenes/{id}/puntos` | Ubica esas órdenes en el mapa (ver abajo) |
-| POST | `/api/v1/matriz-alcance` | % de la matriz de alcance de hasta 5.000 NICs (ver `Service.md`) |
-| GET | `/api/v1/matriz-alcance/{nic}` | Lo mismo para un NIC |
+| POST | `/api/v1/matriz-alcance?proyecto=&actividad=` | % de la matriz de alcance de hasta 5.000 NICs (ver `API_Matriz_Alcance.md`) |
+| GET | `/api/v1/matriz-alcance/{nic}?proyecto=&actividad=` | Lo mismo para un NIC |
 
 La matriz de alcance no se calcula aquí: la llena cada madrugada
 `Modelos/Recomendacion Alcance/correr_matriz.py` y el backend solo la lee.
