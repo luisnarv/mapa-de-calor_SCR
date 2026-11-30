@@ -23,9 +23,14 @@ fecha_min = datetime.datetime.strptime(main_data["meta"]["fecha_min"], "%Y-%m-%d
 
 print(fecha_min, "-------------->")
 
+PAGO_TEXTO = {0: "No", 1: "Sí", 2: "Sin dato"}
+
+
 def process_pts(pts):
     records = []
     n_rows = len(pts['n'])
+    # Datos generados antes del cruce con la balanza no traen pago.
+    con_pago = "pg" in pts
     for i in range(n_rows):
         b_idx = pts['b'][i]
         
@@ -47,6 +52,16 @@ def process_pts(pts):
         m_mins = pts['m'][i]
         dt = fecha_min + datetime.timedelta(minutes=m_mins)
         
+        pago = {}
+        if con_pago:
+            pagado = pts['pg'][i] == 1
+            pago = {
+                "Reacción de pago": PAGO_TEXTO[pts['pg'][i]],
+                # `pd` es el día; el mes del pago es siempre el de la orden.
+                "Fecha último pago": f"{dt:%Y-%m}-{pts['pd'][i]:02d}" if pagado else None,
+                "Valor pagado": pts['pv'][i],
+            }
+
         records.append({
             "Orden": pts['n'][i],
             "NIC": pts['nic'][i],
@@ -60,7 +75,8 @@ def process_pts(pts):
             "Barrio": barrio,
             "Municipio": muni,
             "Zona": zona,
-            "En mapa": "Sí"
+            "En mapa": "Sí",
+            **pago,
         })
     return records
 

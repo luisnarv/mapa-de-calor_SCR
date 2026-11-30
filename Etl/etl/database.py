@@ -61,11 +61,11 @@ class Database:
         finally:
             cur.close()
 
-    def fetch_ordenes(self, query: str) -> pd.DataFrame:
+    def fetch_ordenes(self, query: str, params: dict[str, object] | None = None) -> pd.DataFrame:
         """Trae órdenes como DataFrame usando la query proporcionada."""
         log.info("Consultando la base de datos…")
         with self._cursor() as cur:
-            cur.execute(query)
+            cur.execute(query, params)
             columns = [desc[0] for desc in cur.description]
             df = pd.DataFrame(cur.fetchall(), columns=columns)
         log.info("Cargadas %s filas.", f"{len(df):,}")

@@ -190,6 +190,33 @@ QUERY_RECAUDO_BARRIO: str = """
       AND resultado_gestion IS NOT NULL
 """
 
+# Primer mes (AAAAMM) en que se cruza cada orden con el pago del cliente. Antes de este
+# mes las órdenes quedan «sin dato de pago» y no cuentan en el % de reacción.
+PAGO_DESDE: int = 202609
+
+# Pago del cliente por cuenta y mes, de la balanza (una fila por cuenta y periodo).
+# `fecha_pago` es la ÚLTIMA fecha de pago del mes. Solo cuenta el recaudo sin
+# irregularidades: es el mismo que suma el tablero de recaudo.
+QUERY_PAGOS: str = """
+    SELECT
+      cuenta::text AS "NIC",
+      periodo AS "PERIODO",
+      fecha_pago AS "FECHA_PAGO",
+      recaudo_sin_irr AS "VALOR_PAGO"
+    FROM dbanalitica.historico_balanza
+    WHERE periodo >= %(desde)s
+      AND recaudo_sin_irr > 0
+      AND fecha_pago IS NOT NULL
+"""
+
+# Meses que la balanza ya trae: una orden de un mes sin balanza cargada queda «sin dato»,
+# no «no pagó».
+QUERY_PERIODOS_BALANZA: str = """
+    SELECT DISTINCT periodo AS "PERIODO"
+    FROM dbanalitica.historico_balanza
+    WHERE periodo >= %(desde)s
+"""
+
 # Columnas que deben tratarse como texto (evita el ".0" que pandas pega a floats).
 COLS_TEXTO: tuple[str, ...] = ("ORDEN", "NIC", "ID TECNICO")
 
