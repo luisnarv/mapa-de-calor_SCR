@@ -287,7 +287,9 @@ export default function Tablero({ proceso }) {
     (async () => {
       const cacheKey = `${proceso}/data.json`;
       let resData = await cacheGet(cacheKey);
-      if (!resData || (proceso === "cobros" && resData.pts && !resData.pts.sd)) {
+      // Lo guardado antes de un campo nuevo (`sd` en cobros, `pg` del pago) se vuelve a
+      // bajar: sin él la capa correspondiente desaparece hasta que venza la hora.
+      if (!resData || !resData.pts?.pg || (proceso === "cobros" && !resData.pts.sd)) {
         resData = await fetch(`/${proceso}/data.json?t=` + Date.now()).then((r) => r.json());
         cachePut(cacheKey, resData);
       }
@@ -328,7 +330,8 @@ export default function Tablero({ proceso }) {
       need.map(async (m) => {
         const cacheKey = `${proceso}/${m.file}`;
         let pts = await cacheGet(cacheKey);
-        if (!pts || (proceso === "cobros" && !pts.sd)) {
+        // Un mes guardado sin `pg` desalinearía el pago al unirlo con los demás.
+        if (!pts || !pts.pg || (proceso === "cobros" && !pts.sd)) {
           const j = await fetch(`/${proceso}/${m.file}?t=` + Date.now()).then((r) => r.json());
           pts = j.pts;
           cachePut(cacheKey, pts);
