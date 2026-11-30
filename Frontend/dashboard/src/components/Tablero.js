@@ -71,10 +71,11 @@ function CapasCargue({ layers, onLayers, V = {} }) {
 
 // Pago del cliente: «Reacción de pago» son las órdenes cuyo cliente pagó en el mismo mes, en
 // o después de la gestión (lo cruza el ETL con la balanza); «Sin reacción» las que no. Marcar
-// alguna filtra todo el tablero y pinta el mapa por pago (verde / rojo) en vez de por estado.
+// alguna filtra todo el tablero y pinta el mapa por pago en vez de por estado: los puntos
+// verde / rojo y los barrios con la escala de su % de reacción (`escala`).
 // Va en un componente porque el panel de capas existe dos veces. `sel` lleva los códigos de
 // `pts.pg` elegidos (1 pagó, 0 no) y `pago` = [no pagó, pagó, sin dato] con los demás filtros.
-function CapaPago({ sel, pago, onCambio, colores, V = {} }) {
+function CapaPago({ sel, pago, onCambio, colores, escala, V = {} }) {
   const [no, si] = pago;
   const base = no + si;
   const casilla = (codigo, n, color, texto) => (
@@ -104,6 +105,16 @@ function CapaPago({ sel, pago, onCambio, colores, V = {} }) {
           <>Sin dato de pago para lo filtrado: el cruce con la balanza empieza en septiembre de 2026.</>
         )}
       </p>
+      {sel.length > 0 && escala && (
+        <p className="lay-nota">
+          Barrios por % de reacción:{" "}
+          {[">85", "60–85", "50–60", "<50"].map((t, k) => (
+            <span key={t} style={{ whiteSpace: "nowrap", marginRight: 6 }}>
+              <span style={{ background: escala[k], display: "inline-block", width: 9, height: 9, borderRadius: 2, verticalAlign: "middle" }}></span> {t}%
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
@@ -2098,6 +2109,7 @@ export default function Tablero({ proceso }) {
     pago={avail.pago}
     onCambio={(v) => handleFilterChange("pagoSel", v)}
     colores={P.st}
+    escala={P.reaccion}
     V={V}
   />
 )}
@@ -2432,6 +2444,7 @@ export default function Tablero({ proceso }) {
     pago={avail.pago}
     onCambio={(v) => handleFilterChange("pagoSel", v)}
     colores={P.st}
+    escala={P.reaccion}
     V={V}
   />
 )}

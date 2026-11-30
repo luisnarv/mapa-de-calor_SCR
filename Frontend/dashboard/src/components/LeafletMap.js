@@ -14,7 +14,14 @@ const pintaPorPago = (st) => Boolean(st.pagoSel?.length && st.PG_raw);
 const colorDe = (st, i) => (pintaPorPago(st) ? (st.PG_raw[i] === 1 ? 0 : 2) : st.E_raw[i]);
 // Un barrio va del color de la mayoría de sus órdenes filtradas (empate: verde). Con una sola
 // casilla marcada todas sus órdenes son de ese grupo, así que sale de ese color.
-const colorPagoBarrio = (o) => (o.pago[1] >= o.pago[0] ? 0 : 2);
+// El barrio se pinta por su % de reacción, con las órdenes que tienen dato y sin mirar la
+// casilla de pago marcada (si no, con una sola casilla todos saldrían de un mismo color).
+const colorPagoBarrio = (P, st, b, o) => {
+  const [no, si] = st.pagoBarrio?.get(b) || o.pago;
+  if (!(no + si)) return P.none;
+  const r = (100 * si) / (no + si);
+  return P.reaccion[r > 85 ? 0 : r >= 60 ? 1 : r >= 50 ? 2 : 3];
+};
 import { setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@maplibre/maplibre-gl-leaflet";
@@ -566,7 +573,7 @@ export default function LeafletMap({
         const o = p.b >= 0 ? A.barrio.get(p.b) : null;
         const dudoso = p.b >= 0 && p.cf < 0.6;
         const porPago = pintaPorPago(st);
-        const col = o && !dudoso ? (porPago ? P.st[colorPagoBarrio(o)] : riskColor(o.risk)) : P.none;
+        const col = o && !dudoso ? (porPago ? colorPagoBarrio(P, st, p.b, o) : riskColor(o.risk)) : P.none;
         const usable = !!o;
         const distinto = o && barrioName(p.b).trim().toUpperCase() !== p.n.trim().toUpperCase();
 
@@ -740,7 +747,7 @@ export default function LeafletMap({
           const isSel = !!selSet && selSet.has(b);
           const hot = o.risk != null && o.risk >= st.hotspot;
           const rad = Math.min(20, 7 + Math.sqrt(n) * 0.7);
-          const col = porPago ? P.st[colorPagoBarrio(o)] : riskColor(o.risk);
+          const col = porPago ? colorPagoBarrio(P, st, b, o) : riskColor(o.risk);
 
           const tip =
             `<b>${barrioName(b)}</b><span class="tt-m">${barrioMuni(b)}</span>

@@ -130,6 +130,8 @@ export const PALETTES = {
 
     /* Efectivas · Fallidas · Perdidas */
     st: [BRAND.verdeMedio, BRAND.lima, "#C0392B"],
+    /* % de reacción de pago por barrio: >85 · 60–85 · 50–60 · <50 */
+    reaccion: [BRAND.verdeMedio, "#D4B000", "#E67E22", "#C0392B"],
     stText: ["#3E7B24", "#6E7300", "#A5301F"],
     /* tinta legible sobre cada relleno */
     stInk: ["#14201A", "#14201A", "#FFFFFF"],
@@ -193,6 +195,7 @@ export const PALETTES = {
     cargueText: "#FFB454",
 
     st: [DARK.ok, DARK.alerta, DARK.critico],
+    reaccion: [DARK.ok, DARK.alerta, "#FF7A33", DARK.critico],
     stText: [DARK.ok, DARK.alerta, DARK.perdida],
     /* los tres rellenos son claros: la tinta va sobre la base (guía, lámina 6) */
     stInk: [DARK.base, DARK.base, DARK.base],
