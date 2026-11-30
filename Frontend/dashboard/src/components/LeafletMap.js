@@ -18,7 +18,8 @@ const colorDe = (st, i) => (pintaPorPago(st) ? (st.PG_raw[i] === 1 ? 0 : 2) : st
 // casilla de pago marcada (si no, con una sola casilla todos saldrían de un mismo color).
 const colorPagoBarrio = (P, st, b, o) => {
   const [no, si] = st.pagoBarrio?.get(b) || o.pago;
-  if (!(no + si)) return P.none;
+  // Al filtrar por pago todo barrio dibujado tiene órdenes con dato, así que no hay gris:
+  // un 0/0 imposible caería en rojo (NaN no pasa ninguna comparación).
   const r = (100 * si) / (no + si);
   return P.reaccion[r > 85 ? 0 : r >= 60 ? 1 : r >= 50 ? 2 : 3];
 };
