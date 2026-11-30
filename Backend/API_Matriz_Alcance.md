@@ -4,8 +4,7 @@ El servicio devuelve, por cada NIC, un porcentaje de 0 a 100 (`pct_recomendado`)
 y la actividad. **No significa lo mismo en cada actividad:**
 
 - `scr`: probabilidad de que la orden salga efectiva con el alcance recomendado.
-- `cobros`: probabilidad de que la cuenta pague si se la visita **el día del cálculo**. El día pesa
-  (la gente paga cerca de su fecha habitual), así que el % de mañana puede cambiar aunque la cuenta no.
+- `cobros`: probabilidad de que la cuenta pague si se la visita.
 
 ## Datos generales
 
