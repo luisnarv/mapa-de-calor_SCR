@@ -55,7 +55,7 @@ async def test_recomienda_al_de_mejor_efectividad_historica_en_ese_barrio():
     rec = salida["recomendaciones"][0]
     assert rec["barrio"] == "BARRANQUILLA | LAS MALVINAS"
     assert rec["ordenes_pendientes_en_el_archivo"] == 4
-    assert rec["tecnico_recomendado"] == "LUIS JAVIER TORRENEGRA MOLINA"
+    assert rec["tecnico_recomendado"] == "ALDAIR ALBERTO BARRIOS RODELO"
     assert rec["efectividad_ajustada_historica"] == 100.0
     assert rec["ampliado_al_municipio"] is False
     assert filtro is None, "el mapa no sabe filtrar por esta combinación; se queda quieto"
@@ -88,12 +88,12 @@ async def test_detecta_si_el_recomendado_ya_esta_cargado_en_el_archivo():
     histórico: si no se reconoce, la sobrecarga pasa inadvertida."""
     guardado = cargue_con(
         bkeys={"BARRANQUILLA | LAS MALVINAS": 6},
-        tecnico="luis javier torrenegra molina",
+        tecnico="aldair alberto barrios rodelo",
     )
     salida, _ = await runner_con(guardado).run("recomendar_tecnicos", {"min_ordenes": 10})
 
     rec = salida["recomendaciones"][0]
-    assert rec["tecnico_recomendado"] == "LUIS JAVIER TORRENEGRA MOLINA"
+    assert rec["tecnico_recomendado"] == "ALDAIR ALBERTO BARRIOS RODELO"
     assert rec["ordenes_del_tecnico_en_el_archivo"] == 6
 
 

@@ -49,8 +49,8 @@ async def test_el_filtro_de_brigada_cambia_el_resultado(runner):
         "efectividad", {"barrio": "Villa Sabita", "brigada": "Brigada Tipo Pesada"}
     )
 
-    assert todas["metricas"]["tot"] == 38
-    assert pesada["metricas"]["tot"] == 7
+    assert todas["metricas"]["tot"] == 45
+    assert pesada["metricas"]["tot"] == 10
     assert "Brigada Tipo Pesada" in pesada["base"]
 
 
@@ -115,7 +115,7 @@ async def test_los_homonimos_de_un_municipio_se_suman(metrics):
 
     salida, _ = await runner.run("efectividad", {"barrio": "Los Robles"})
 
-    assert salida["metricas"]["tot"] == 1160
+    assert salida["metricas"]["tot"] == 1421
     assert "10 barrios de SOLEDAD" in salida["base"]
     assert len(salida["detalle_por_barrio"]) == 10
 
@@ -158,7 +158,7 @@ async def test_mayor_perdida_ordena_por_ordenes_no_cobradas(runner):
 
     filas = salida["filas"]
     assert filas[0]["nombre"] == "BARRANQUILLA | CIUDADELA 20 DE JULIO"
-    assert filas[0]["pe"] == 301
+    assert filas[0]["pe"] == 413
     assert [f["pe"] for f in filas] == sorted((f["pe"] for f in filas), reverse=True)
     assert salida["criterio"] == "perdidas"
 
@@ -324,7 +324,7 @@ async def test_sin_mes_se_hereda_el_periodo_de_la_pantalla(metrics):
     runner = ToolRunner(metrics, vista=VistaTablero(meses=["2026-01"]))
     resultado, filtro = await runner.run("efectividad", {"barrio": "El Romance"})
 
-    assert resultado["metricas"]["tot"] == 5, "enero, no las 21 del histórico"
+    assert resultado["metricas"]["tot"] == 5, "enero, no las 28 del histórico"
     assert "2026-01" in resultado["base"]
     assert filtro.meses == ["2026-01"]
 
@@ -337,7 +337,7 @@ async def test_el_historico_completo_hay_que_pedirlo_por_su_nombre(metrics):
         "efectividad", {"barrio": "El Romance", "mes": "todo"}
     )
 
-    assert resultado["metricas"]["tot"] == 21
+    assert resultado["metricas"]["tot"] == 28
     assert filtro.meses == sorted(await metrics.meses_disponibles())
 
 
@@ -357,7 +357,7 @@ async def test_sin_vista_se_sigue_respondiendo_el_historico(runner, metrics):
     """El chat también se usa sin tablero detrás; ahí no hay nada que heredar."""
     resultado, filtro = await runner.run("efectividad", {"barrio": "El Romance"})
 
-    assert resultado["metricas"]["tot"] == 21
+    assert resultado["metricas"]["tot"] == 28
     assert filtro.meses == sorted(await metrics.meses_disponibles())
 
 
@@ -390,11 +390,14 @@ async def test_una_frase_se_busca_seguida(metrics):
     """
     runner = ToolRunner(metrics)
 
+    # El mes tiene que ser el que trae actas en el recorte (generar.py copia solo las del más
+    # reciente): con uno sin actas las dos búsquedas dan 0 y la prueba no prueba nada.
     frase, _ = await runner.run(
-        "buscar_en_observaciones", {"texto": "red trenzada neutro", "mes": "2026-08"})
+        "buscar_en_observaciones", {"texto": "red trenzada neutro", "mes": "2026-10"})
     parte, _ = await runner.run(
-        "buscar_en_observaciones", {"texto": "red trenzada", "mes": "2026-08"})
+        "buscar_en_observaciones", {"texto": "red trenzada", "mes": "2026-10"})
 
+    assert frase["coincidencias"] > 0, "sin ninguna coincidencia no se distingue frase de palabras"
     assert frase["coincidencias"] < parte["coincidencias"], (
         "la frase completa no puede aparecer tanto como su primera mitad"
     )
@@ -460,8 +463,8 @@ async def test_la_casilla_y_el_acta_no_cuentan_lo_mismo(metrics):
     por_casilla = await metrics.efectividad(subaccion="red chilena")
     por_acta = await metrics.buscar_en_observaciones(texto="chilena")
 
-    assert por_casilla.tot == 678
-    assert por_acta.coincidencias == 32
+    assert por_casilla.tot == 1294
+    assert por_acta.coincidencias == 36
     assert por_casilla.tot > por_acta.coincidencias, (
         "el acta no nombra el término en todas las órdenes que lo tuvieron por causa"
     )
@@ -473,14 +476,14 @@ async def test_la_subaccion_se_pide_por_su_nombre_a_medias(metrics):
     completo = await metrics.efectividad(subaccion="RED CHILENA/CONFIG. ESPECIAL")
     a_medias = await metrics.efectividad(subaccion="red chilena")
 
-    assert completo.tot == a_medias.tot == 678
+    assert completo.tot == a_medias.tot == 1294
 
 
 @pytest.mark.asyncio
 async def test_el_estrato_se_puede_preguntar(metrics):
     """Vive en la tarifa. Antes el prompt lo declaraba fuera de alcance."""
     e = await metrics.efectividad(tarifa="estrato 3")
-    assert e.tot == 11_737
+    assert e.tot == 17_352
 
 
 @pytest.mark.asyncio
@@ -520,7 +523,7 @@ async def test_se_puede_ordenar_por_estrato_y_por_subaccion(metrics):
     )
 
     assert por_tarifa[0].nombre == "RESIDENCIAL | ESTRATO 3"
-    assert por_subaccion[0].nombre == "MULTIFAMILIAR/MULTICOMERCIAL"
+    assert por_subaccion[0].nombre == "USUARIO AGRESIVO"
 
 
 @pytest.mark.asyncio
@@ -551,20 +554,34 @@ async def test_un_recorte_que_el_tablero_no_sabe_mostrar_no_lo_mueve(metrics):
 # realidad SÍ había barrios de estrato 3 con más de 10, solo que el filtro
 # nunca llegó a aplicarse. El modelo le creyó al mensaje y avisó de un problema
 # de datos que no existía.
+#
+# Desde el 2026-10-09 «Atlántico» ya no es error: es el departamento entero y se
+# ignora como municipio (metrics_service._recorrer). Un municipio inventado sí
+# lo sigue siendo.
 
 @pytest.mark.asyncio
 async def test_un_municipio_inventado_no_vacia_el_filtro_valido_en_silencio(runner):
-    """«Atlántico» es el departamento, no uno de los 25 municipios del payload."""
     salida, filtro = await runner.run("ranking", {
-        "dimension": "barrio", "municipio": "Atlántico", "tarifa": "estrato 3",
+        "dimension": "barrio", "municipio": "Gotham", "tarifa": "estrato 3",
         "min_ordenes": 10, "ordenar_por": "ef_adj_pond",
     })
 
     assert salida["error"] == "filtro_no_reconocido"
     assert salida["campo"] == "municipio"
-    assert salida["valor_pedido"] == "Atlántico"
+    assert salida["valor_pedido"] == "Gotham"
     assert "BARRANQUILLA" in salida["valores_validos"]
     assert filtro is None
+
+
+@pytest.mark.asyncio
+async def test_atlantico_como_municipio_es_todo_el_departamento(runner):
+    """El modelo lo pasa por error: no puede ni vaciar el cálculo ni perder el estrato."""
+    pedido = {"dimension": "barrio", "tarifa": "estrato 3", "min_ordenes": 10, "ordenar_por": "ef_adj_pond"}
+    con_atlantico, _ = await runner.run("ranking", {**pedido, "municipio": "Atlántico"})
+    sin_municipio, _ = await runner.run("ranking", pedido)
+
+    assert con_atlantico["filas"], "el filtro de estrato tiene que seguir dando barrios"
+    assert con_atlantico["filas"] == sin_municipio["filas"]
 
 
 @pytest.mark.asyncio

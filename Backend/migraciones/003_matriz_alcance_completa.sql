@@ -1,5 +1,8 @@
 -- Todas las columnas de dbanalitica.recomendacion_aire_scr más la matriz de alcance, por NIC.
 --
+-- REEMPLAZADA por 004_matriz_alcance_proyecto_actividad.sql, que cruza también por proyecto y
+-- actividad. No volver a correr este archivo: quitaría ese filtro.
+--
 -- Es una vista y no columnas copiadas en matriz_alcance a propósito: lo de recomendacion_aire_scr
 -- (deuda, última orden, causal...) sale siempre al día, mientras que la matriz es la foto de la
 -- corrida diaria. Si se copiara, la deuda o la última gestión quedarían con la foto de la madrugada.

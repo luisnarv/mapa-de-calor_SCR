@@ -1,0 +1,146 @@
+{
+ "matriz": {
+  "auc": 0.902,
+  "brier": 0.125,
+  "predicho": 0.458,
+  "real": 0.458,
+  "acierto_50": 0.821,
+  "arboles": 830,
+  "mes_validacion": 202608,
+  "auc_validacion": 0.8926,
+  "variables_que_mas_pesan": {
+   "TOTAL_FACTURAS": 10.6,
+   "DIAS_A_PAGO_HABITUAL": 9.5,
+   "DIA_VISITA": 9.1,
+   "NUM_FACTURAS_M1": 7.9,
+   "TASA_PAG_HIST": 7.5,
+   "MESES_SIN_PAGAR": 5.3,
+   "PAGOS_ULT_6M": 5.3,
+   "LINEA_ACCION": 5.0,
+   "LOG_DEUDA_M1": 4.3,
+   "RACHA_SIN_PAGO": 3.8
+  }
+ },
+ "servicio": {
+  "auc": 0.8285,
+  "brier": 0.2573,
+  "predicho": 0.192,
+  "real": 0.458,
+  "acierto_50": 0.604
+ },
+ "auc_por_plan": {
+  "COBRO PERSUASIVO": {
+   "n": 22756,
+   "pago_real": 0.144,
+   "matriz": 0.882,
+   "servicio": 0.816
+  },
+  "MULTIFAMILIAR": {
+   "n": 23238,
+   "pago_real": 0.702,
+   "matriz": 0.8391,
+   "servicio": 0.75
+  },
+  "VISITA PERSONALIZADA": {
+   "n": 12008,
+   "pago_real": 0.582,
+   "matriz": 0.7735,
+   "servicio": 0.5773
+  }
+ },
+ "por_dia_visita": {
+  "(0, 5]": {
+   "n": 14757,
+   "predicho": 0.527,
+   "real": 0.545
+  },
+  "(10, 15]": {
+   "n": 8695,
+   "predicho": 0.328,
+   "real": 0.329
+  },
+  "(15, 20]": {
+   "n": 6225,
+   "predicho": 0.355,
+   "real": 0.349
+  },
+  "(20, 25]": {
+   "n": 8201,
+   "predicho": 0.475,
+   "real": 0.475
+  },
+  "(25, 31]": {
+   "n": 7884,
+   "predicho": 0.585,
+   "real": 0.552
+  },
+  "(5, 10]": {
+   "n": 12240,
+   "predicho": 0.428,
+   "real": 0.428
+  }
+ },
+ "calibracion": [
+  {
+   "dec": 0,
+   "predicho": 0.012,
+   "real": 0.015,
+   "n": 5801
+  },
+  {
+   "dec": 1,
+   "predicho": 0.023,
+   "real": 0.023,
+   "n": 5800
+  },
+  {
+   "dec": 2,
+   "predicho": 0.061,
+   "real": 0.072,
+   "n": 5800
+  },
+  {
+   "dec": 3,
+   "predicho": 0.194,
+   "real": 0.191,
+   "n": 5800
+  },
+  {
+   "dec": 4,
+   "predicho": 0.388,
+   "real": 0.387,
+   "n": 5800
+  },
+  {
+   "dec": 5,
+   "predicho": 0.57,
+   "real": 0.559,
+   "n": 5800
+  },
+  {
+   "dec": 6,
+   "predicho": 0.707,
+   "real": 0.697,
+   "n": 5800
+  },
+  {
+   "dec": 7,
+   "predicho": 0.804,
+   "real": 0.801,
+   "n": 5800
+  },
+  {
+   "dec": 8,
+   "predicho": 0.878,
+   "real": 0.887,
+   "n": 5800
+  },
+  {
+   "dec": 9,
+   "predicho": 0.944,
+   "real": 0.949,
+   "n": 5801
+  }
+ ],
+ "segundos": 1285
+}

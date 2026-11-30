@@ -14,7 +14,8 @@ alcance (Brigada Pesada, Liviana, …) y cuál conviene. Es un CatBoost entrenad
 | `comun.py` | Consulta del histórico y `puntuar_canastas`, compartidos por notebooks y corrida diaria. |
 | `propension.py` | Calcula la propensión de pago como lo hace el servicio, pero localmente (ver abajo). |
 | `matriz.py` | Exclusiones y armado de la matriz; lo usan el notebook 3 y `correr_matriz.py`. |
-| `correr_matriz.py` | La corrida diaria: recalcula todos los NICs y reemplaza `dbanalitica.matriz_alcance`. |
+| `correr_matriz.py` | La corrida diaria: recalcula todos los NICs y reemplaza sus filas (`aire/scr`) de `dbanalitica.matriz_alcance`. |
+| `../informe_backtest/informe_html.py 2026-10` | Informe HTML del backtest de un mes que el modelo no vio, con Aire y Electrohuila en el mismo archivo → `../informe_backtest/salidas/` (lleva NICs: no se sube a git). |
 
 ## La propensión de pago es obligatoria y no puede contradecir a la matriz
 
