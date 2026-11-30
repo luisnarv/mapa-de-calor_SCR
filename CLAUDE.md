@@ -104,7 +104,9 @@ pedir que se lea.
   departamento, no uno de los 25 municipios— vaciaba TODO `_agrupar`, incluido un
   filtro de tarifa válido, y la nota de salida le echaba la culpa al mínimo de
   órdenes pedido en vez de al filtro. `bkeys` y `meses` quedan fuera de esta
-  regla porque llegan pre-resueltos por `_recorte`/`expandir_meses`.
+  regla porque llegan pre-resueltos por `_recorte`/`expandir_meses`. Y
+  «Atlántico» también, desde el 2026-10-09: como lo que pide es el departamento
+  entero, el municipio se ignora y los demás filtros siguen aplicando.
 - **`Backend/app/core/taxonomy.py` es un espejo de `Etl/etl/taxonomy.py`.** Si
   cambias una causa o una homologación, cámbiala en los dos. Hay una prueba que
   lo verifica, pero solo corre si pandas está instalado en el venv del backend.
