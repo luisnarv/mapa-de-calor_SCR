@@ -124,6 +124,14 @@ export default function LeafletMap({
   const num = (val) => Math.round(val).toLocaleString("es-CO");
   const pct = (val) => val.toFixed(1).replace(".", ",");
   const riskColor = (r) => riskColorOf(P, r);
+  // % sobre las que tienen dato (pagó + no pagó) del barrio con los demás filtros,
+  // sin importar cuál casilla de pago está marcada.
+  const lineaPago = (st, b, o) => {
+    const [no, si] = st.pagoBarrio?.get(b) || o.pago;
+    const base = no + si;
+    if (!base) return `<span>Sin dato de pago</span>`;
+    return `<span>Reacción ${num(si)} (${pct((100 * si) / base)}%) · sin reacción ${num(no)} (${pct((100 * no) / base)}%)</span>`;
+  };
 
   const barrioName = (b) => dim.barrios[b].split(" | ")[1];
   const barrioMuni = (b) => dim.barrios[b].split(" | ")[0];
@@ -580,7 +588,7 @@ export default function LeafletMap({
                   }</span>
                 <span>${num(o.tot)} ${V.ordenesMin || "ordenes"} · ${pct(o.efPct)}% efectividad</span>` +
                   (porPago
-                    ? `<span>Pagaron ${num(o.pago[1])} · sin reacción ${num(o.pago[0])}</span>`
+                    ? lineaPago(st, p.b, o)
                     : "") +
                   (distinto
                     ? `<span class="tt-l">datos bajo el nombre <b>${barrioName(
@@ -739,7 +747,7 @@ export default function LeafletMap({
             <span class="tt-r" style="color:${riskColorOf(P, o.risk, true)}">Riesgo ${V.riesgoPorPromedio && o.prio ? o.prio + " · " : ""}${o.risk ?? "—"}</span>
             <span>${num(o.tot)} ${V.ordenesMin || "ordenes"} · ${pct(o.efPct)}% efectividad</span>
             <span>${num(o.pe)} perdidas${V.conFallidas ? ` · ${num(o.fa)} fallidas` : ""}</span>` +
-            (porPago ? `<span>Pagaron ${num(o.pago[1])} · sin reacción ${num(o.pago[0])}</span>` : "") +
+            (porPago ? lineaPago(st, b, o) : "") +
             (n !== o.tot ? `<span class="tt-p">mostrando ${num(n)} de ${num(o.tot)} en el filtro actual</span>` : "");
 
           const hitR = Math.max(rad + 6, 12);

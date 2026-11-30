@@ -676,7 +676,10 @@ export default function Tablero({ proceso }) {
       tipos: [0, 0, 0],
       efRec: new Map(),
       // [no pagó, pagó, sin dato] con píldoras y casillas de estado, sin la de pago.
-      pago: [0, 0, 0]
+      pago: [0, 0, 0],
+      // Lo mismo por barrio, para el % de reacción del recuadro: el agregado del mapa ya
+      // viene filtrado por la casilla de pago y con una sola marcada daría siempre 100 %.
+      pagoBarrio: new Map()
     };
     if (!data || !rawArrays) return res;
     const { B, G, O, ACT, GEST, DAY, E, RG, PG } = rawArrays;
@@ -724,7 +727,12 @@ export default function Tablero({ proceso }) {
         if (
           xOk && (zi < 0 || zVal === zi) && (mi < 0 || mVal === mi) && (ci < 0 || cVal === ci) &&
           (gi < 0 || gVal === gi) && (oi < 0 || oVal === oi) && (ai < 0 || aVal === ai)
-        ) res.pago[PG[i]]++;
+        ) {
+          res.pago[PG[i]]++;
+          let pb = res.pagoBarrio.get(b);
+          if (!pb) res.pagoBarrio.set(b, (pb = [0, 0, 0]));
+          pb[PG[i]]++;
+        }
         if (st.pagoSel.length && !st.pagoSel.includes(PG[i])) continue;
       }
 
@@ -1698,6 +1706,7 @@ export default function Tablero({ proceso }) {
     T_raw: rawArrays.T,
     E_raw: rawArrays.E,
     PG_raw: rawArrays.PG,
+    pagoBarrio: avail.pagoBarrio,
     ORD_raw: rawArrays.ORD,
     C_raw: rawArrays.C,
     S_raw: rawArrays.S,
