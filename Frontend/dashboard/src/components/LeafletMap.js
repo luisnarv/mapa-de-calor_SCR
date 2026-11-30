@@ -236,6 +236,9 @@ export default function LeafletMap({
         // lo que importa, así que nunca se recortan; el recorte cae sobre las
         // demás, muestreadas a paso parejo para no sesgar hacia las más antiguas.
         const MAX_POINTS = 8000;
+        // Pintando por pago no hay prioridad: «sin reacción» es la mayoría y, tratada
+        // como las perdidas, se comía todo el cupo y el verde no se dibujaba.
+        const prioritaria = (i) => !pintaPorPago(st) && st.E_raw[i] === 2;
         const visibles = [];
         let perdidas = 0;
         for (const i of this._pts) {
@@ -244,7 +247,7 @@ export default function LeafletMap({
           if (isNaN(lat) || isNaN(lon)) continue;
           if (lat < south || lat > north || lon < west || lon > east) continue;
           visibles.push(i);
-          if (colorDe(st, i) === 2) perdidas++;
+          if (prioritaria(i)) perdidas++;
         }
         const presupuesto = Math.max(0, MAX_POINTS - perdidas);
         const otras = visibles.length - perdidas;
@@ -262,7 +265,7 @@ export default function LeafletMap({
         let drawn = 0;
         let acum = 0;
         for (const i of visibles) {
-          if (colorDe(st, i) === 2) continue;
+          if (prioritaria(i)) continue;
           acum += 1;
           if (acum < paso) continue;
           acum -= paso;
@@ -270,7 +273,7 @@ export default function LeafletMap({
           drawn++;
         }
         for (const i of visibles) {
-          if (colorDe(st, i) === 2) {
+          if (prioritaria(i)) {
             pintar(i);
             drawn++;
           }
