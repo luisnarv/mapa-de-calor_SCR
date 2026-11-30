@@ -794,7 +794,7 @@ export default function Tablero({ proceso }) {
     };
     if (!data || !rawArrays || !IDX.length) return defaultAgg;
 
-    const { E, C, B, T, G, O, S, U, M, DAY, RG } = rawArrays;
+    const { E, C, B, T, G, O, S, U, M, DAY, RG, PG } = rawArrays;
     // En cobros toda perdida cuenta, así que ninguna causa se descarta como "no controlable".
     const CTRL = V.sinAjuste ? data.dim.causa_ctrl.map(() => 1) : data.dim.causa_ctrl;
 
@@ -820,6 +820,8 @@ export default function Tablero({ proceso }) {
 
     const blank = () => ({
       tot: 0,
+      // [no pagó, pagó, sin dato]: con él el mapa pinta el barrio por pago.
+      pago: [0, 0, 0],
       ef: 0,
       fa: 0,
       pe: 0,
@@ -892,6 +894,7 @@ export default function Tablero({ proceso }) {
       ]) {
         const o = bump(map, key);
         o.tot++;
+        if (PG) o.pago[PG[i]]++;
         if (e === 0) {
           o.ef++;
           if (RG) o.efGest.set(RG[i], (o.efGest.get(RG[i]) || 0) + 1);

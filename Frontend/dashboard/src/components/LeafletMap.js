@@ -12,6 +12,9 @@ import "leaflet.heat";
 // verde (índice 0 de la paleta) si el cliente pagó tras la visita, rojo (índice 2) si no.
 const pintaPorPago = (st) => Boolean(st.pagoSel?.length && st.PG_raw);
 const colorDe = (st, i) => (pintaPorPago(st) ? (st.PG_raw[i] === 1 ? 0 : 2) : st.E_raw[i]);
+// Un barrio va del color de la mayoría de sus órdenes filtradas (empate: verde). Con una sola
+// casilla marcada todas sus órdenes son de ese grupo, así que sale de ese color.
+const colorPagoBarrio = (o) => (o.pago[1] >= o.pago[0] ? 0 : 2);
 import { setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@maplibre/maplibre-gl-leaflet";
@@ -554,7 +557,8 @@ export default function LeafletMap({
         const isSel = sel != null && p.b === sel;
         const o = p.b >= 0 ? A.barrio.get(p.b) : null;
         const dudoso = p.b >= 0 && p.cf < 0.6;
-        const col = o && !dudoso ? riskColor(o.risk) : P.none;
+        const porPago = pintaPorPago(st);
+        const col = o && !dudoso ? (porPago ? P.st[colorPagoBarrio(o)] : riskColor(o.risk)) : P.none;
         const usable = !!o;
         const distinto = o && barrioName(p.b).trim().toUpperCase() !== p.n.trim().toUpperCase();
 
@@ -575,6 +579,9 @@ export default function LeafletMap({
                     o.risk ?? "—"
                   }</span>
                 <span>${num(o.tot)} ${V.ordenesMin || "ordenes"} · ${pct(o.efPct)}% efectividad</span>` +
+                  (porPago
+                    ? `<span>Pagaron ${num(o.pago[1])} · sin reacción ${num(o.pago[0])}</span>`
+                    : "") +
                   (distinto
                     ? `<span class="tt-l">datos bajo el nombre <b>${barrioName(
                         p.b
@@ -725,13 +732,14 @@ export default function LeafletMap({
           const isSel = !!selSet && selSet.has(b);
           const hot = o.risk != null && o.risk >= st.hotspot;
           const rad = Math.min(20, 7 + Math.sqrt(n) * 0.7);
-          const col = riskColor(o.risk);
+          const col = porPago ? P.st[colorPagoBarrio(o)] : riskColor(o.risk);
 
           const tip =
             `<b>${barrioName(b)}</b><span class="tt-m">${barrioMuni(b)}</span>
             <span class="tt-r" style="color:${riskColorOf(P, o.risk, true)}">Riesgo ${V.riesgoPorPromedio && o.prio ? o.prio + " · " : ""}${o.risk ?? "—"}</span>
             <span>${num(o.tot)} ${V.ordenesMin || "ordenes"} · ${pct(o.efPct)}% efectividad</span>
             <span>${num(o.pe)} perdidas${V.conFallidas ? ` · ${num(o.fa)} fallidas` : ""}</span>` +
+            (porPago ? `<span>Pagaron ${num(o.pago[1])} · sin reacción ${num(o.pago[0])}</span>` : "") +
             (n !== o.tot ? `<span class="tt-p">mostrando ${num(n)} de ${num(o.tot)} en el filtro actual</span>` : "");
 
           const hitR = Math.max(rad + 6, 12);
