@@ -7,6 +7,11 @@ if (typeof window !== "undefined") {
   window.L = L;
 }
 import "leaflet.heat";
+
+// Con una casilla de «Pago del cliente» marcada el mapa se pinta por pago y no por estado:
+// verde (índice 0 de la paleta) si el cliente pagó tras la visita, rojo (índice 2) si no.
+const pintaPorPago = (st) => Boolean(st.pagoSel?.length && st.PG_raw);
+const colorDe = (st, i) => (pintaPorPago(st) ? (st.PG_raw[i] === 1 ? 0 : 2) : st.E_raw[i]);
 import { setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@maplibre/maplibre-gl-leaflet";
@@ -239,7 +244,7 @@ export default function LeafletMap({
           if (isNaN(lat) || isNaN(lon)) continue;
           if (lat < south || lat > north || lon < west || lon > east) continue;
           visibles.push(i);
-          if (st.E_raw[i] === 2) perdidas++;
+          if (colorDe(st, i) === 2) perdidas++;
         }
         const presupuesto = Math.max(0, MAX_POINTS - perdidas);
         const otras = visibles.length - perdidas;
@@ -247,7 +252,7 @@ export default function LeafletMap({
 
         const pintar = (i) => {
           const p = map.latLngToContainerPoint([st.lat(i), st.lon(i)]);
-          ctx.fillStyle = palette[st.E_raw[i]];
+          ctx.fillStyle = palette[colorDe(st, i)];
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, 6.283);
           ctx.fill();
@@ -257,7 +262,7 @@ export default function LeafletMap({
         let drawn = 0;
         let acum = 0;
         for (const i of visibles) {
-          if (st.E_raw[i] === 2) continue;
+          if (colorDe(st, i) === 2) continue;
           acum += 1;
           if (acum < paso) continue;
           acum -= paso;
@@ -265,7 +270,7 @@ export default function LeafletMap({
           drawn++;
         }
         for (const i of visibles) {
-          if (st.E_raw[i] === 2) {
+          if (colorDe(st, i) === 2) {
             pintar(i);
             drawn++;
           }
@@ -635,6 +640,7 @@ export default function LeafletMap({
     const hayVis = vis[0] || vis[1] || vis[2];
 
     if (hayVis) {
+      const porPago = pintaPorPago(st);
       const sets = [[], [], []];
       const pts = [];
       const I = A.IDX || [];
@@ -654,7 +660,8 @@ export default function LeafletMap({
           const lt = st.lat(i);
           const ln = st.lon(i);
           if (!isNaN(lt) && !isNaN(ln)) {
-            sets[e].push([lt, ln, e === 0 ? 0.6 : 1.0]);
+            const c = colorDe(st, i);
+            sets[c].push([lt, ln, porPago || c !== 0 ? 1.0 : 0.6]);
           }
         }
         if ((st.layers.gps && !st.APPROX_raw[i]) || (st.layers.approx && st.APPROX_raw[i])) {
@@ -666,7 +673,9 @@ export default function LeafletMap({
       if (st.layers.heat && L.heatLayer) {
         // Rampas de calor de marca: efectivas (verde) · fallidas (lima) · perdidas (peligro)
         const grads = P.heat;
-        const techo = [28, 14, 6];
+        // Por pago las dos rampas pesan igual: verde y rojo son grupos de tamaño parecido,
+        // no la mayoría efectiva contra las pocas perdidas.
+        const techo = porPago ? [20, 20, 20] : [28, 14, 6];
         const heatRadius = selSet ? 25 : 14;
         const heatBlur = selSet ? 15 : 20;
 

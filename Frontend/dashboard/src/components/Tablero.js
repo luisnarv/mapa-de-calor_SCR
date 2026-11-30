@@ -69,24 +69,31 @@ function CapasCargue({ layers, onLayers, V = {} }) {
   );
 }
 
-// «Reacción de pago»: deja solo las órdenes cuyo cliente pagó en el mismo mes, en o después
-// de la gestión (lo cruza el ETL con la balanza). Va en un componente porque el panel de
-// capas existe dos veces. `pago` = [no pagó, pagó, sin dato] con los demás filtros puestos.
-function CapaPago({ activa, pago, onCambio, V = {} }) {
+// Pago del cliente: «Reacción de pago» son las órdenes cuyo cliente pagó en el mismo mes, en
+// o después de la gestión (lo cruza el ETL con la balanza); «Sin reacción» las que no. Marcar
+// alguna filtra todo el tablero y pinta el mapa por pago (verde / rojo) en vez de por estado.
+// Va en un componente porque el panel de capas existe dos veces. `sel` lleva los códigos de
+// `pts.pg` elegidos (1 pagó, 0 no) y `pago` = [no pagó, pagó, sin dato] con los demás filtros.
+function CapaPago({ sel, pago, onCambio, colores, V = {} }) {
   const [no, si] = pago;
   const base = no + si;
+  const casilla = (codigo, n, color, texto) => (
+    <label className="lay">
+      <input
+        type="checkbox"
+        checked={sel.includes(codigo)}
+        disabled={!sel.includes(codigo) && n === 0}
+        onChange={(e) => onCambio(e.target.checked ? [...sel, codigo] : sel.filter((c) => c !== codigo))}
+      />
+      <span className="sw" style={{ background: color }}></span>
+      {texto}
+    </label>
+  );
   return (
     <div className="lgrp">
       <h4>Pago del cliente</h4>
-      <label className="lay">
-        <input
-          type="checkbox"
-          checked={activa}
-          disabled={!activa && si === 0}
-          onChange={(e) => onCambio(e.target.checked)}
-        />
-        Reacción de pago
-      </label>
+      {casilla(1, si, colores[0], "Reacción de pago")}
+      {casilla(0, no, colores[2], "Sin reacción de pago")}
       <p className="lay-nota">
         {base > 0 ? (
           <>
@@ -188,7 +195,7 @@ export default function Tablero({ proceso }) {
     gest: "",
     causaSel: null,
     efOcultas: [],
-    soloPago: false,
+    pagoSel: [],
     d0: 0,
     d1: 60,
     minOrders: proceso === "cobros" ? 1 : 10,
@@ -265,7 +272,7 @@ export default function Tablero({ proceso }) {
       gest: "",
       causaSel: null,
       efOcultas: [],
-      soloPago: false,
+      pagoSel: [],
       d0: 0,
       d1: maxD,
       barrios: [],
@@ -500,7 +507,7 @@ export default function Tablero({ proceso }) {
   const IDX = useMemo(() => {
     if (!data || !rawArrays) return [];
     const { DAY, B, G, O, ACT, GEST, E, RG, PG } = rawArrays;
-    const soloPago = st.soloPago && PG;
+    const pagoSel = PG && st.pagoSel.length ? new Set(st.pagoSel) : null;
     const N = DAY.length;
     // Las casillas de «gestiones a mostrar» (perdidas / efectivas y sus tipos de recaudo) son
     // filtros reales: lo desmarcado no entra en ninguna lista, tabla ni total.
@@ -526,7 +533,7 @@ export default function Tablero({ proceso }) {
       if (activeMi && !activeMi.has(monthMap.idx[i])) continue;
       if (!st.est[E[i]]) continue;
       if (ocultas.size && E[i] === 0 && RG && ocultas.has(RG[i])) continue;
-      if (soloPago && PG[i] !== 1) continue;
+      if (pagoSel && !pagoSel.has(PG[i])) continue;
       const b = B[i];
       if (zi >= 0 && data.dim.b_zona[b] !== zi) continue;
       if (mi >= 0 && data.dim.b_muni[b] !== mi) continue;
@@ -538,7 +545,7 @@ export default function Tablero({ proceso }) {
       out[k++] = i;
     }
     return out.subarray(0, k);
-  }, [data, rawArrays, monthMap, st.zona, st.muni, st.corr, st.brig, st.tipo, st.act, st.gest, st.months, st.est, st.efOcultas, st.soloPago]);
+  }, [data, rawArrays, monthMap, st.zona, st.muni, st.corr, st.brig, st.tipo, st.act, st.gest, st.months, st.est, st.efOcultas, st.pagoSel]);
 
   // Tabla por gestor (Tendencias > Por gestor y Ranking). Sale de `gestores.json`, la
   // agregación de `v_aire_cobros_nic_mes` (una fila por cuenta y mes, ya sin duplicados),
@@ -718,7 +725,7 @@ export default function Tablero({ proceso }) {
           xOk && (zi < 0 || zVal === zi) && (mi < 0 || mVal === mi) && (ci < 0 || cVal === ci) &&
           (gi < 0 || gVal === gi) && (oi < 0 || oVal === oi) && (ai < 0 || aVal === ai)
         ) res.pago[PG[i]]++;
-        if (st.soloPago && PG[i] !== 1) continue;
+        if (st.pagoSel.length && !st.pagoSel.includes(PG[i])) continue;
       }
 
       // Zona depends on Muni, Brig, Tipo, Act
@@ -756,7 +763,7 @@ export default function Tablero({ proceso }) {
       if (GEST && (zi < 0 || zVal === zi) && (mi < 0 || mVal === mi) && (ci < 0 || cVal === ci) && (gi < 0 || gVal === gi) && (oi < 0 || oVal === oi) && (ai < 0 || aVal === ai)) res.gest.add(GEST[i]);
     }
     return res;
-  }, [data, rawArrays, monthMap, st.zona, st.muni, st.corr, st.brig, st.tipo, st.act, st.gest, st.months, st.est, st.efOcultas, st.soloPago]);
+  }, [data, rawArrays, monthMap, st.zona, st.muni, st.corr, st.brig, st.tipo, st.act, st.gest, st.months, st.est, st.efOcultas, st.pagoSel]);
 
   // 2. AGGREGATION ENGINE
   // Es una función de los índices para poder agregar también solo los barrios elegidos
@@ -1606,7 +1613,7 @@ export default function Tablero({ proceso }) {
       gest: "",
       causaSel: null,
       efOcultas: [],
-      soloPago: false,
+      pagoSel: [],
       d0: 0,
       d1: MAXDAY,
       minOrders: proceso === "cobros" ? 1 : 10,
@@ -1687,6 +1694,7 @@ export default function Tablero({ proceso }) {
     G_raw: rawArrays.G,
     T_raw: rawArrays.T,
     E_raw: rawArrays.E,
+    PG_raw: rawArrays.PG,
     ORD_raw: rawArrays.ORD,
     C_raw: rawArrays.C,
     S_raw: rawArrays.S,
@@ -2074,9 +2082,10 @@ export default function Tablero({ proceso }) {
 
                       {rawArrays?.PG && (
   <CapaPago
-    activa={st.soloPago}
+    sel={st.pagoSel}
     pago={avail.pago}
-    onCambio={(v) => handleFilterChange("soloPago", v)}
+    onCambio={(v) => handleFilterChange("pagoSel", v)}
+    colores={P.st}
     V={V}
   />
 )}
@@ -2407,9 +2416,10 @@ export default function Tablero({ proceso }) {
 
             {rawArrays?.PG && (
   <CapaPago
-    activa={st.soloPago}
+    sel={st.pagoSel}
     pago={avail.pago}
-    onCambio={(v) => handleFilterChange("soloPago", v)}
+    onCambio={(v) => handleFilterChange("pagoSel", v)}
+    colores={P.st}
     V={V}
   />
 )}
