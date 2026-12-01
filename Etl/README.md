@@ -34,9 +34,9 @@ Etl/
 
 **Flujo:** `Database` trae las órdenes (en SCR con el `estado_norm` que deja el ETL del tablero operativo) → `transform.enrich`
 deriva Estado, GPS, causa, dedup → `pagos.marcar_pago` cruza cada orden por NIC con
-`historico_balanza` del mismo mes (desde `PAGO_DESDE`, 2026-09): «pagó en el mes» si la
-última fecha de pago es igual o posterior a la gestión (`pts.pg`/`pv`/`pd`, capa «Reacción
-de pago» del tablero) → `payload.build_and_write` arma `dim`/`pts`/`geo`,
+`historico_balanza`: hay «reacción de pago» si pagó en el mismo mes, en o después de la
+gestión, o en el mes siguiente; sin rastro de pago es «sin reacción» (`pts.pg`/`pm`/`pv`/`pd`,
+capa «Reacción de pago» del tablero) → `payload.build_and_write` arma `dim`/`pts`/`geo`,
 parte por mes y escribe `data.json` + `data_YYYY-MM.json`.
 
 ## 1.1 Entradas y salidas

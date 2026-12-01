@@ -7,9 +7,11 @@ from __future__ import annotations
 import time
 from typing import Any
 
+import pandas as pd
+
 from .config import (
-    PAGO_DESDE, QUERY_COBROS, QUERY_GESTORES, QUERY_HISTORICO, QUERY_PAGOS,
-    QUERY_PERIODOS_BALANZA, QUERY_RECAUDO_BARRIO, Settings,
+    QUERY_COBROS, QUERY_GESTORES, QUERY_HISTORICO, QUERY_PAGOS,
+    QUERY_RECAUDO_BARRIO, Settings,
 )
 from .database import Database
 from .logging_conf import get_logger
@@ -43,10 +45,17 @@ def run(settings: Settings) -> dict[str, Any]:
         df_crudo = db.fetch_ordenes(query)
         gestores = db.fetch_ordenes(QUERY_GESTORES) if settings.proceso == "cobros" else None
         recaudo_barrio = db.fetch_ordenes(QUERY_RECAUDO_BARRIO) if settings.proceso == "cobros" else None
-        pagos = db.fetch_ordenes(QUERY_PAGOS, {"desde": PAGO_DESDE})
-        periodos = db.fetch_ordenes(QUERY_PERIODOS_BALANZA, {"desde": PAGO_DESDE})
 
-    df = marcar_pago(enrich(df_crudo, proceso=settings.proceso), pagos, periodos)
+    df = enrich(df_crudo, proceso=settings.proceso)
+    # El pago se consulta después de `enrich` para pedir solo los NICs que quedaron, y
+    # desde enero del año del registro más reciente: es el único año que publica el payload.
+    anio = int(pd.to_datetime(df["FECHA_EJECUCION"], errors="coerce").max().year)
+    with Database(settings.database_url) as db:
+        pagos = db.fetch_ordenes(QUERY_PAGOS, {
+            "nics": df["NIC"].astype("string").str.strip().dropna().unique().tolist(),
+            "desde": anio * 100 + 1,
+        })
+    df = marcar_pago(df, pagos)
 
     if settings.write_csv and settings.csv_path is not None:
         settings.csv_path.parent.mkdir(parents=True, exist_ok=True)

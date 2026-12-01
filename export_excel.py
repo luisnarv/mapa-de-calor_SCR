@@ -23,7 +23,9 @@ fecha_min = datetime.datetime.strptime(main_data["meta"]["fecha_min"], "%Y-%m-%d
 
 print(fecha_min, "-------------->")
 
-PAGO_TEXTO = {0: "No", 1: "Sí", 2: "Sin dato"}
+def texto_pago(pago, mes_siguiente):
+    # Mismo texto que pone el ETL (payload.texto_pago) a las órdenes sin GPS.
+    return "No" if not pago else ("Sí, mes siguiente" if mes_siguiente else "Sí, mismo mes")
 
 
 def process_pts(pts):
@@ -55,10 +57,12 @@ def process_pts(pts):
         pago = {}
         if con_pago:
             pagado = pts['pg'][i] == 1
+            mes_sig = bool(pts.get('pm', [0] * n_rows)[i])
+            # `pd` es el día; el mes del pago es el de la orden, o el siguiente si `pm`.
+            mes_pago = (dt.replace(day=1) + datetime.timedelta(days=32)) if mes_sig else dt
             pago = {
-                "Reacción de pago": PAGO_TEXTO[pts['pg'][i]],
-                # `pd` es el día; el mes del pago es siempre el de la orden.
-                "Fecha último pago": f"{dt:%Y-%m}-{pts['pd'][i]:02d}" if pagado else None,
+                "Reacción de pago": texto_pago(pts['pg'][i], mes_sig),
+                "Fecha último pago": f"{mes_pago:%Y-%m}-{pts['pd'][i]:02d}" if pagado else None,
                 "Valor pagado": pts['pv'][i],
             }
 

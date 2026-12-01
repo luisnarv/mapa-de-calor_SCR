@@ -92,9 +92,11 @@ def _pts_dict(df: pd.DataFrame) -> dict[str, list]:
         **({"sd": pd.to_numeric(df["DEUDA_TOTAL"] if "DEUDA_TOTAL" in df else df["SALDO"], errors="coerce").fillna(0).round(2).tolist()} if ("DEUDA_TOTAL" in df or "SALDO" in df) else {}),
         **({"ch": pd.to_numeric(df["COBRO_HOY"], errors="coerce").fillna(0).round(2).tolist()} if "COBRO_HOY" in df else {}),
         **({"rc": pd.to_numeric(df["RECAUDO"], errors="coerce").fillna(0).round(2).tolist()} if "RECAUDO" in df else {}),
-        # Pago del cliente en el mes, tras la gestión: 0 no, 1 sí, 2 sin dato. `pv` es el
-        # valor y `pd` el día de la última fecha de pago (0 si no pagó); el mes es el de la orden.
-        **({"pg": df["PAGO"].tolist(), "pv": df["PAGO_VALOR"].astype("int64").tolist(),
+        # Reacción de pago (ver pagos.py): `pg` 0 no, 1 sí; `pm` 1 si fue en el mes
+        # siguiente; `pv` el valor y `pd` el día del pago (0 si no pagó). El mes del pago es
+        # el de la orden, o el siguiente si `pm`.
+        **({"pg": df["PAGO"].tolist(), "pm": df["PAGO_MES_SIG"].astype(int).tolist(),
+            "pv": df["PAGO_VALOR"].astype("int64").tolist(),
             "pd": pd.to_datetime(df["PAGO_FECHA"]).dt.day.fillna(0).astype(int).tolist()}
            if "PAGO" in df else {}),
         "n": pd.to_numeric(df["ORDEN"], errors="coerce").fillna(0).astype("int64").tolist(),
@@ -162,7 +164,8 @@ def _prepare(df: pd.DataFrame, settings: Settings) -> pd.DataFrame:
 
 
 # Mismo texto que pone export_excel.py a las órdenes del mapa.
-PAGO_TEXTO: dict[int, str] = {0: "No", 1: "Sí", 2: "Sin dato"}
+def texto_pago(pago: int, mes_siguiente: bool) -> str:
+    return "No" if not pago else ("Sí, mes siguiente" if mes_siguiente else "Sí, mismo mes")
 
 
 def _escribir_sin_gps(df: pd.DataFrame, anio: int, destino: Path) -> None:
@@ -187,7 +190,8 @@ def _escribir_sin_gps(df: pd.DataFrame, anio: int, destino: Path) -> None:
         "Tecnico": s["TECNICO"].fillna("SIN DATO"), "Brigada": s["TIPO BRIGADA"].fillna("SIN DATO"),
         "Barrio": muni + " | " + s["LOCALIDAD/BARRIO"].fillna("SIN BARRIO"),
         "Municipio": muni, "Zona": s["ZONA"].fillna("SIN ZONA"),
-        **({"Reacción de pago": s["PAGO"].map(PAGO_TEXTO), "Fecha último pago": s["PAGO_FECHA"],
+        **({"Reacción de pago": [texto_pago(p, m) for p, m in zip(s["PAGO"], s["PAGO_MES_SIG"])],
+            "Fecha último pago": s["PAGO_FECHA"],
             "Valor pagado": s["PAGO_VALOR"]} if "PAGO" in s else {}),
     })
     _escribir(destino / "sin_gps.json", {"filas": filas.to_dict("records")})

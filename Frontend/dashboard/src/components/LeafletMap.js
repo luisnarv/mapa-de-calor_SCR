@@ -132,11 +132,10 @@ export default function LeafletMap({
   const num = (val) => Math.round(val).toLocaleString("es-CO");
   const pct = (val) => val.toFixed(1).replace(".", ",");
   const riskColor = (r) => riskColorOf(P, r);
-  // % sobre las que tienen dato (pagó + no pagó) del barrio con los demás filtros,
-  // sin importar cuál casilla de pago está marcada.
+  // % sobre todas las órdenes del barrio (o municipio) con los demás filtros, sin
+  // importar cuál casilla de pago está marcada.
   const lineaPago = (no, si) => {
     const base = no + si;
-    if (!base) return `<span>Sin dato de pago</span>`;
     return `<span>Reacción ${num(si)} (${pct((100 * si) / base)}%) · sin reacción ${num(no)} (${pct((100 * no) / base)}%)</span>`;
   };
 

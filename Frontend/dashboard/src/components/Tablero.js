@@ -70,11 +70,12 @@ function CapasCargue({ layers, onLayers, V = {} }) {
 }
 
 // Pago del cliente: «Reacción de pago» son las órdenes cuyo cliente pagó en el mismo mes, en
-// o después de la gestión (lo cruza el ETL con la balanza); «Sin reacción» las que no. Marcar
+// o después de la gestión, o en el mes siguiente (lo cruza el ETL con la balanza); «Sin
+// reacción» las que no. Marcar
 // alguna filtra todo el tablero y pinta el mapa por pago en vez de por estado: los puntos
 // verde / rojo y los barrios con la escala de su % de reacción (`escala`).
 // Va en un componente porque el panel de capas existe dos veces. `sel` lleva los códigos de
-// `pts.pg` elegidos (1 pagó, 0 no) y `pago` = [no pagó, pagó, sin dato] con los demás filtros.
+// `pts.pg` elegidos (1 reaccionó, 0 no) y `pago` = [sin reacción, reacción] con los demás filtros.
 function CapaPago({ sel, pago, onCambio, colores, escala, V = {} }) {
   const [no, si] = pago;
   const base = no + si;
@@ -99,10 +100,10 @@ function CapaPago({ sel, pago, onCambio, colores, escala, V = {} }) {
         {base > 0 ? (
           <>
             <b>{si.toLocaleString("es-CO")}</b> de {base.toLocaleString("es-CO")} {V.ordenesMin || "órdenes"} gestionadas
-            pagaron en el mismo mes, después de la visita (<b>{((100 * si) / base).toFixed(1)}%</b>).
+            pagaron después de la visita, en el mismo mes o el siguiente (<b>{((100 * si) / base).toFixed(1)}%</b>).
           </>
         ) : (
-          <>Sin dato de pago para lo filtrado: el cruce con la balanza empieza en septiembre de 2026.</>
+          <>Sin {V.ordenesMin || "órdenes"} para lo filtrado.</>
         )}
       </p>
       {sel.length > 0 && escala && (
@@ -305,9 +306,9 @@ export default function Tablero({ proceso }) {
     (async () => {
       const cacheKey = `${proceso}/data.json`;
       let resData = await cacheGet(cacheKey);
-      // Lo guardado antes de un campo nuevo (`sd` en cobros, `pg` del pago) se vuelve a
-      // bajar: sin él la capa correspondiente desaparece hasta que venza la hora.
-      if (!resData || !resData.pts?.pg || (proceso === "cobros" && !resData.pts.sd)) {
+      // Lo guardado antes de un campo nuevo (`sd` en cobros, `pm` del pago) se vuelve a
+      // bajar: sin él la capa correspondiente sale con la regla vieja hasta que venza la hora.
+      if (!resData || !resData.pts?.pm || (proceso === "cobros" && !resData.pts.sd)) {
         resData = await fetch(`/${proceso}/data.json?t=` + Date.now()).then((r) => r.json());
         cachePut(cacheKey, resData);
       }
@@ -348,8 +349,8 @@ export default function Tablero({ proceso }) {
       need.map(async (m) => {
         const cacheKey = `${proceso}/${m.file}`;
         let pts = await cacheGet(cacheKey);
-        // Un mes guardado sin `pg` desalinearía el pago al unirlo con los demás.
-        if (!pts || !pts.pg || (proceso === "cobros" && !pts.sd)) {
+        // Un mes guardado sin `pm` traería el pago con la regla vieja (con «sin dato»).
+        if (!pts || !pts.pm || (proceso === "cobros" && !pts.sd)) {
           const j = await fetch(`/${proceso}/${m.file}?t=` + Date.now()).then((r) => r.json());
           pts = j.pts;
           cachePut(cacheKey, pts);
@@ -686,8 +687,8 @@ export default function Tablero({ proceso }) {
       // sirve para apagar una casilla cuando no hay nada de ese tipo.
       tipos: [0, 0, 0],
       efRec: new Map(),
-      // [no pagó, pagó, sin dato] con píldoras y casillas de estado, sin la de pago.
-      pago: [0, 0, 0],
+      // [sin reacción, reacción] con píldoras y casillas de estado, sin la de pago.
+      pago: [0, 0],
       // Lo mismo por barrio, para el % de reacción del recuadro: el agregado del mapa ya
       // viene filtrado por la casilla de pago y con una sola marcada daría siempre 100 %.
       pagoBarrio: new Map()
@@ -741,7 +742,7 @@ export default function Tablero({ proceso }) {
         ) {
           res.pago[PG[i]]++;
           let pb = res.pagoBarrio.get(b);
-          if (!pb) res.pagoBarrio.set(b, (pb = [0, 0, 0]));
+          if (!pb) res.pagoBarrio.set(b, (pb = [0, 0]));
           pb[PG[i]]++;
         }
         if (st.pagoSel.length && !st.pagoSel.includes(PG[i])) continue;
@@ -839,8 +840,8 @@ export default function Tablero({ proceso }) {
 
     const blank = () => ({
       tot: 0,
-      // [no pagó, pagó, sin dato]: con él el mapa pinta el barrio por pago.
-      pago: [0, 0, 0],
+      // [sin reacción, reacción]: con él el mapa pinta el barrio por pago.
+      pago: [0, 0],
       ef: 0,
       fa: 0,
       pe: 0,
