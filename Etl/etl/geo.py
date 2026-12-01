@@ -28,6 +28,42 @@ def _cargar_geojson(path: Path) -> dict[str, Any] | None:
         return json.load(fh)
 
 
+# Un «barrio» más grande que esto es un municipio entero. El geojson trae uno así:
+# «SABANALARGA», ~400 km² con toda su zona rural (los cascos urbanos que llevan el
+# nombre del municipio miden 1-3 km²). Usado como barrio, en cobros rebautizaba
+# cientos de gestiones de veredas distintas como «SABANALARGA», y en el mapa tapaba
+# los barrios rurales que caen dentro.
+MAX_KM2_BARRIO = 20.0
+# km² por grado² cerca de la latitud del Atlántico (~10,8° N).
+_KM2_POR_GRADO2 = 111.32 * 109.35
+
+
+def _area_km2(geom: dict[str, Any]) -> float:
+    """Área aproximada (anillos exteriores, fórmula del cordón) de un Polygon/MultiPolygon."""
+    polis = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+    total = 0.0
+    for poli in polis:
+        r = poli[0]
+        total += abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(r, r[1:] + r[:1]))) / 2
+    return total * _KM2_POR_GRADO2
+
+
+def _cargar_barrios(path: Path) -> dict[str, Any] | None:
+    """El geojson de barrios sin los polígonos del tamaño de un municipio."""
+    gj = _cargar_geojson(path)
+    if gj is None:
+        return None
+    quedan = []
+    for f in gj["features"]:
+        km2 = _area_km2(f["geometry"])
+        if km2 > MAX_KM2_BARRIO:
+            log.info("Barrio «%s» descartado: %.0f km² es un municipio, no un barrio.",
+                     f["properties"].get("nombre", ""), km2)
+        else:
+            quedan.append(f)
+    return {**gj, "features": quedan}
+
+
 def _anillos(geom: dict[str, Any]) -> list:
     """GeoJSON usa [lon,lat]; Leaflet quiere [lat,lon]. Devuelve polígonos->anillos."""
     tipo, coords = geom["type"], geom["coordinates"]
@@ -56,7 +92,7 @@ def asignar_territorio(d: pd.DataFrame, path_barrios: Path, path_municipios: Pat
 
     Requiere ``LATITUD``/``LONGITUD`` y un índice de posiciones 0..n-1.
     """
-    gb, gm = _cargar_geojson(path_barrios), _cargar_geojson(path_municipios)
+    gb, gm = _cargar_barrios(path_barrios), _cargar_geojson(path_municipios)
     if gb is None or gm is None:
         return d
     try:
@@ -124,7 +160,7 @@ def link_barrios(d: pd.DataFrame, path: Path) -> list[dict[str, Any]]:
         barrio enlazado o -1, confianza, anillos). Lista vacía si no hay geojson
         o falta shapely.
     """
-    gj = _cargar_geojson(path)
+    gj = _cargar_barrios(path)
     if gj is None:
         return []
     try:

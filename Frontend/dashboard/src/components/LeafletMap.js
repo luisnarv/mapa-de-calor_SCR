@@ -134,8 +134,7 @@ export default function LeafletMap({
   const riskColor = (r) => riskColorOf(P, r);
   // % sobre las que tienen dato (pagó + no pagó) del barrio con los demás filtros,
   // sin importar cuál casilla de pago está marcada.
-  const lineaPago = (st, b, o) => {
-    const [no, si] = st.pagoBarrio?.get(b) || o.pago;
+  const lineaPago = (no, si) => {
     const base = no + si;
     if (!base) return `<span>Sin dato de pago</span>`;
     return `<span>Reacción ${num(si)} (${pct((100 * si) / base)}%) · sin reacción ${num(no)} (${pct((100 * no) / base)}%)</span>`;
@@ -503,6 +502,18 @@ export default function LeafletMap({
     }
 
     if (st.layers.mpoly && geo.mp) {
+      // Cifras del municipio = suma de sus barrios con los filtros actuales. Los geojson
+      // escriben el municipio con tilde («MANATÍ») y la base sin ella.
+      const sinTilde = (t) => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      const porMuni = new Map();
+      for (const [b, o] of A.barrio) {
+        const k = sinTilde(dim.munis[dim.b_muni[b]]);
+        const t = porMuni.get(k) || { tot: 0, ef: 0, pe: 0, fa: 0, no: 0, si: 0 };
+        const [no, si] = st.pagoBarrio?.get(b) || o.pago;
+        t.tot += o.tot; t.ef += o.ef; t.pe += o.pe; t.fa += o.fa; t.no += no; t.si += si;
+        porMuni.set(k, t);
+      }
+      const porPago = pintaPorPago(st);
       for (const m of geo.mp) {
         const mName = m.n.toLowerCase();
         // Filter by selected muni
@@ -528,11 +539,22 @@ export default function LeafletMap({
           color: P.limitStroke,
           weight: 1.4,
           opacity: 0.6,
-          fill: false,
+          // Relleno invisible: sin relleno el recuadro solo salía rozando el borde.
+          fill: true,
+          fillOpacity: 0,
           dashArray: "5,4",
           renderer: vecRenderer
         })
-          .bindTooltip(`<b>${m.n}</b>`, { sticky: true, className: "tt" })
+          .bindTooltip(() => {
+            const t = porMuni.get(sinTilde(m.n));
+            if (!t) return `<b>${m.n}</b><span class="tt-m">sin ${V.ordenesMin || "ordenes"} en el filtro actual</span>`;
+            return (
+              `<b>${m.n}</b><span class="tt-m">municipio</span>
+              <span>${num(t.tot)} ${V.ordenesMin || "ordenes"} · ${pct((100 * t.ef) / t.tot)}% efectividad</span>
+              <span>${num(t.pe)} perdidas${V.conFallidas ? ` · ${num(t.fa)} fallidas` : ""}</span>` +
+              (porPago ? lineaPago(t.no, t.si) : "")
+            );
+          }, { sticky: true, className: "tt" })
           .addTo(hullLayerRef.current);
       }
     }
@@ -596,7 +618,7 @@ export default function LeafletMap({
                   }</span>
                 <span>${num(o.tot)} ${V.ordenesMin || "ordenes"} · ${pct(o.efPct)}% efectividad</span>` +
                   (porPago
-                    ? lineaPago(st, p.b, o)
+                    ? lineaPago(...(st.pagoBarrio?.get(p.b) || o.pago))
                     : "") +
                   (distinto
                     ? `<span class="tt-l">datos bajo el nombre <b>${barrioName(
@@ -755,7 +777,7 @@ export default function LeafletMap({
             <span class="tt-r" style="color:${riskColorOf(P, o.risk, true)}">Riesgo ${V.riesgoPorPromedio && o.prio ? o.prio + " · " : ""}${o.risk ?? "—"}</span>
             <span>${num(o.tot)} ${V.ordenesMin || "ordenes"} · ${pct(o.efPct)}% efectividad</span>
             <span>${num(o.pe)} perdidas${V.conFallidas ? ` · ${num(o.fa)} fallidas` : ""}</span>` +
-            (porPago ? lineaPago(st, b, o) : "") +
+            (porPago ? lineaPago(...(st.pagoBarrio?.get(b) || o.pago)) : "") +
             (n !== o.tot ? `<span class="tt-p">mostrando ${num(n)} de ${num(o.tot)} en el filtro actual</span>` : "");
 
           const hitR = Math.max(rad + 6, 12);
