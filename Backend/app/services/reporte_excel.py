@@ -20,9 +20,10 @@ from app.core.config import BACKEND_ROOT, settings
 
 logger = logging.getLogger(__name__)
 
+# Dentro de Backend/ y no en la raíz del repo: en el servidor solo se despliega Backend/.
 SCRIPTS = {
-    "operativo": BACKEND_ROOT.parent / "export_excel.py",
-    "reaccion": BACKEND_ROOT.parent / "reporte_reaccion.py",
+    "operativo": BACKEND_ROOT / "scripts" / "export_excel.py",
+    "reaccion": BACKEND_ROOT / "scripts" / "reporte_reaccion.py",
 }
 CARPETA = Path(tempfile.gettempdir()) / "reportes_mapa"
 TIMEOUT_SEGUNDOS = 900
@@ -50,7 +51,7 @@ def _generar(proceso: str, tipo: str, destino: Path) -> None:
     parcial = destino.with_suffix(f".{os.getpid()}.parcial.xlsx")
     try:
         if not script.is_file():
-            raise ReporteFallido(f"El servidor no tiene {script.name} junto a Backend/. Despliégalo.")
+            raise ReporteFallido(f"El servidor no tiene Backend/scripts/{script.name}. Despliégalo.")
         CARPETA.mkdir(exist_ok=True)
         subprocess.run(
             [sys.executable, "-X", "utf8", str(script), proceso,

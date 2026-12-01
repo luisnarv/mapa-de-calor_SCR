@@ -133,7 +133,6 @@ Aire_Cobros_SCR/
 ├── Pruebas/                   # Scripts automatizados de pruebas E2E con bots (Playwright/Node)
 │   └── bots/
 ├── CLAUDE.md                  # Reglas obligatorias de desarrollo y dominio para agentes IA
-├── export_excel.py            # Utilidad para consolidar métricas en hojas Excel
 └── CONTEXTO.md                # Este documento de referencia integral
 ```
 
@@ -258,8 +257,9 @@ cd Frontend/dashboard
 npm install
 npm run dev
 
-# 5. Generación de Reporte Operativo en Excel
-python export_excel.py
+# 5. Reportes en Excel (los mismos de los botones del tablero; viven en Backend/scripts/)
+python Backend/scripts/export_excel.py scr
+python Backend/scripts/reporte_reaccion.py scr
 ```
 
 ---
