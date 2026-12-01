@@ -1,4 +1,4 @@
-"""Genera el reporte operativo corriendo `export_excel.py` en segundo plano.
+"""Genera los reportes en Excel (operativo y de reacción de pago) en segundo plano.
 
 Cobros tarda más de tres minutos: una petición abierta todo ese tiempo la cortaría
 cualquier proxy. Por eso se lanza una vez y el cliente pregunta hasta que esté.
@@ -20,67 +20,73 @@ from app.core.config import BACKEND_ROOT, settings
 
 logger = logging.getLogger(__name__)
 
-SCRIPT = BACKEND_ROOT.parent / "export_excel.py"
+SCRIPTS = {
+    "operativo": BACKEND_ROOT.parent / "export_excel.py",
+    "reaccion": BACKEND_ROOT.parent / "reporte_reaccion.py",
+}
 CARPETA = Path(tempfile.gettempdir()) / "reportes_mapa"
 TIMEOUT_SEGUNDOS = 900
 
 _candado = Lock()
-_en_curso: set[str] = set()
-_errores: dict[str, str] = {}
+_en_curso: set[tuple[str, str]] = set()
+_errores: dict[tuple[str, str], str] = {}
 
 
 class ReporteFallido(Exception):
     """El mensaje se le muestra al usuario."""
 
 
-def _ruta_destino(proceso: str) -> Path:
+def _ruta_destino(proceso: str, tipo: str) -> Path:
     datos = settings.DATA_DIR / proceso / "data.json"
     if not datos.is_file():
         raise ReporteFallido(f"No hay datos de {proceso}: falta {datos}. Corre el ETL.")
-    return CARPETA / f"{proceso}_{datos.stat().st_mtime_ns}.xlsx"
+    return CARPETA / f"{tipo}_{proceso}_{datos.stat().st_mtime_ns}.xlsx"
 
 
-def _generar(proceso: str, destino: Path) -> None:
+def _generar(proceso: str, tipo: str, destino: Path) -> None:
+    script = SCRIPTS[tipo]
+    clave = (proceso, tipo)
     # Se escribe aparte y se renombra al final: `is_file` no puede ver un libro a medias.
     parcial = destino.with_suffix(f".{os.getpid()}.parcial.xlsx")
     try:
-        if not SCRIPT.is_file():
-            raise ReporteFallido(f"El servidor no tiene {SCRIPT.name} junto a Backend/. Despliégalo.")
+        if not script.is_file():
+            raise ReporteFallido(f"El servidor no tiene {script.name} junto a Backend/. Despliégalo.")
         CARPETA.mkdir(exist_ok=True)
         subprocess.run(
-            [sys.executable, "-X", "utf8", str(SCRIPT), proceso,
+            [sys.executable, "-X", "utf8", str(script), proceso,
              "--datos", str(settings.DATA_DIR / proceso), "--salida", str(parcial)],
             check=True, capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=TIMEOUT_SEGUNDOS,
         )
         os.replace(parcial, destino)
-        for viejo in CARPETA.glob(f"{proceso}_*.xlsx"):
+        for viejo in CARPETA.glob(f"{tipo}_{proceso}_*.xlsx"):
             if viejo != destino and ".parcial." not in viejo.name:
                 viejo.unlink(missing_ok=True)
     except ReporteFallido as exc:
-        _errores[proceso] = str(exc)
+        _errores[clave] = str(exc)
     except subprocess.CalledProcessError as exc:
-        logger.error("export_excel.py falló para %s: %s", proceso, exc.stderr[-2000:])
-        _errores[proceso] = "No se pudo generar el reporte. Revisa el log del backend y reintenta."
+        logger.error("%s falló para %s: %s", script.name, proceso, exc.stderr[-2000:])
+        _errores[clave] = "No se pudo generar el reporte. Revisa el log del backend y reintenta."
     except Exception:
-        logger.exception("No se pudo generar el reporte de %s.", proceso)
-        _errores[proceso] = "No se pudo generar el reporte. Revisa el log del backend y reintenta."
+        logger.exception("No se pudo generar el reporte %s de %s.", tipo, proceso)
+        _errores[clave] = "No se pudo generar el reporte. Revisa el log del backend y reintenta."
     finally:
         parcial.unlink(missing_ok=True)
         with _candado:
-            _en_curso.discard(proceso)
+            _en_curso.discard(clave)
 
 
-def solicitar(proceso: str) -> Path | None:
+def solicitar(proceso: str, tipo: str = "operativo") -> Path | None:
     """Devuelve el libro si ya está; si no, lo pone a generar y devuelve None."""
-    destino = _ruta_destino(proceso)
+    destino = _ruta_destino(proceso, tipo)
+    clave = (proceso, tipo)
     with _candado:
         if destino.is_file():
             return destino
-        error = _errores.pop(proceso, None)
+        error = _errores.pop(clave, None)
         if error:
             raise ReporteFallido(error)
-        if proceso not in _en_curso:
-            _en_curso.add(proceso)
-            Thread(target=_generar, args=(proceso, destino), daemon=True).start()
+        if clave not in _en_curso:
+            _en_curso.add(clave)
+            Thread(target=_generar, args=(proceso, tipo, destino), daemon=True).start()
     return None

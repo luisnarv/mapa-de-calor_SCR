@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, ChevronDown, Download, Moon, RefreshCw, Sun } from "lucide-react";
+import { AlertTriangle, ChevronDown, Download, HandCoins, Moon, RefreshCw, Sun } from "lucide-react";
 
 import { useTheme } from "@/lib/theme";
 import FiltroPildora from "@/components/FiltroPildora";
@@ -146,26 +146,28 @@ export default function Topbar({
   const [errorExport, setErrorExport] = React.useState("");
 
   // El backend responde 202 mientras arma el libro: Cobros tarda minutos.
-  const descargarReporte = async () => {
+  // `tipo`: "operativo" o "reaccion" (reacción de pago por mes, estado, barrio y NIC).
+  const descargarReporte = async (tipo, archivo) => {
     const api = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+    const url = `${api}/api/v1/reportes/${proceso}?tipo=${tipo}`;
     setExportando(true);
     setErrorExport("");
     try {
-      let res = await fetch(`${api}/api/v1/reportes/${proceso}`);
+      let res = await fetch(url);
       while (res.status === 202) {
         await new Promise((listo) => setTimeout(listo, 5000));
-        res = await fetch(`${api}/api/v1/reportes/${proceso}`);
+        res = await fetch(url);
       }
       if (!res.ok) {
         const cuerpo = await res.json().catch(() => null);
         throw new Error(cuerpo?.detail || `El servidor respondió ${res.status}`);
       }
-      const url = URL.createObjectURL(await res.blob());
+      const blob = URL.createObjectURL(await res.blob());
       const enlace = document.createElement("a");
-      enlace.href = url;
-      enlace.download = `Reporte_Operativo_${proceso.toUpperCase()}.xlsx`;
+      enlace.href = blob;
+      enlace.download = `${archivo}_${proceso.toUpperCase()}.xlsx`;
       enlace.click();
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(blob);
     } catch (err) {
       setErrorExport(err.message || "No se pudo generar el reporte");
     } finally {
@@ -336,12 +338,23 @@ export default function Topbar({
         <button
           type="button"
           className="hd-ico"
-          onClick={descargarReporte}
+          onClick={() => descargarReporte("operativo", "Reporte_Operativo")}
           disabled={exportando}
           aria-label={`Descargar reporte de ${esCobros ? "Cobros" : "SCR"} en Excel`}
           title="Descargar reporte en Excel"
         >
           <Download size={16} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          className="hd-ico"
+          onClick={() => descargarReporte("reaccion", "Reaccion_Pago")}
+          disabled={exportando}
+          aria-label={`Descargar reacción de pago de ${esCobros ? "Cobros" : "SCR"} en Excel`}
+          title="Descargar reacción de pago en Excel (por mes, estado, barrio y NIC)"
+        >
+          <HandCoins size={16} strokeWidth={2.2} aria-hidden="true" />
         </button>
 
         {onRefresh && (
