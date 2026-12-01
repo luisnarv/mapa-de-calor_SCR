@@ -74,7 +74,9 @@ QUERY_HISTORICO: str = """
       -- subacción por tipo OS, brigada y zona antes de cruzarla con maestro_tarifas. Cruzar
       -- aquí la subacción cruda dejaba sin estado ~112 mil órdenes de 2026 («SUSPENSIÓN EN
       -- CARGAS» no existe tal cual en el maestro) y el mapa no cuadraba con ese tablero.
-      estado_norm AS "ESTADO_NORM"
+      estado_norm AS "ESTADO_NORM",
+      -- El «cierre» del reporte de reacción de pago: la subacción ya homologada.
+      subaccion_homologada AS "SUBACCION HOMOLOGADA"
     FROM dbanalitica.historico_mo
 """
 

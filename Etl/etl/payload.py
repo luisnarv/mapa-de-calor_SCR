@@ -86,6 +86,7 @@ def _pts_dict(df: pd.DataFrame) -> dict[str, list]:
         **({"x": df["x"].tolist()} if "x" in df else {}),
         **({"ca": df["ca"].tolist(), "sc": df["sc"].tolist()} if "ca" in df else {}),
         **({"rg": df["rg"].tolist()} if "rg" in df else {}),
+        **({"k": df["k"].tolist()} if "k" in df else {}),
         **({"cb": df["cb"].tolist()} if "cb" in df else {}),
         # `acuerdo_m` por gestión: 0 = no, 1 = sí, 2 = sin dato.
         **({"am": df["ACUERDO_M"].astype(int).tolist()} if "ACUERDO_M" in df else {}),
@@ -188,6 +189,11 @@ def _escribir_sin_gps(df: pd.DataFrame, anio: int, destino: Path) -> None:
         "Estado": s["Estado"], "Causa": s["CAUSA"].fillna("SIN DATO"),
         "Subaccion": s["SUBACCION/SUBANOMALIA"].fillna("SIN DATO"),
         "Tecnico": s["TECNICO"].fillna("SIN DATO"), "Brigada": s["TIPO BRIGADA"].fillna("SIN DATO"),
+        # Los dos homologados del reporte de reacción. En cobros ACTIVIDAD es la línea de
+        # acción, así que la brigada homologada es su TIPO BRIGADA (el plan).
+        "Brigada homologada": (s["ACTIVIDAD"] if "SUBACCION HOMOLOGADA" in s else s["TIPO BRIGADA"]).fillna("SIN DATO"),
+        "Cierre": (s["SUBACCION HOMOLOGADA"] if "SUBACCION HOMOLOGADA" in s
+                   else s["SUBACCION/SUBANOMALIA"]).fillna("SIN DATO"),
         "Barrio": muni + " | " + s["LOCALIDAD/BARRIO"].fillna("SIN BARRIO"),
         "Municipio": muni, "Zona": s["ZONA"].fillna("SIN ZONA"),
         **({"Reacción de pago": [texto_pago(p, m) for p, m in zip(s["PAGO"], s["PAGO_MES_SIG"])],
@@ -258,6 +264,12 @@ def build_and_write(
     if "RESULTADO_COBRANZA" in d:
         cobranza, ci2 = _idx(d["RESULTADO_COBRANZA"])
         d["cb"] = d["RESULTADO_COBRANZA"].map(ci2).astype(int)
+    # Cierre = subacción homologada (reporte de reacción de pago). SCR la trae de la
+    # base; en cobros la subacción ya sale homologada por `homolog_linea_accion`.
+    d["CIERRE"] = (d["SUBACCION HOMOLOGADA"] if "SUBACCION HOMOLOGADA" in d
+                   else d["SUBACCION/SUBANOMALIA"]).fillna("SIN DATO")
+    cierres, ki = _idx(d["CIERRE"])
+    d["k"] = d["CIERRE"].map(ki).astype(int)
     d["e"] = d["Estado"].map(EST)
 
     # Minutos desde la fecha mínima (resolución que usa el front).
@@ -321,7 +333,7 @@ def build_and_write(
         "dim": {
             "barrios": barrios, "tecs": tecs, "brigs": brigs, "tipos": tipos,
             "causas": causas, "subs": subs, "susps": susps, "tarifas": tarifas,
-            "acts": acts,
+            "acts": acts, "cierres": cierres,
             **({"gests": gests} if gests else {}),
             **({"resultados": resultados} if resultados else {}),
             **({"cobranza": cobranza} if cobranza else {}),

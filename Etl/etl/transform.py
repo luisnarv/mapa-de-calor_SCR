@@ -195,6 +195,6 @@ def enrich(
 
     extra = (
         (["ESTADO_GESTION", "RESULTADO_GESTION", "RESULTADO_COBRANZA", "ACUERDO_M", "ANOMALIA_CAUSA", "SUBCAUSA"] + [c for c in ["DEUDA_TOTAL", "COBRO_HOY", "RECAUDO", "SALDO"] if c in df])
-        if proceso == "cobros" else []
+        if proceso == "cobros" else [c for c in ["SUBACCION HOMOLOGADA"] if c in df]
     )
     return df[list(COLS_OBJETIVO) + list(COLS_DERIVADAS) + extra]

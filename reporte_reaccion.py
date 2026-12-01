@@ -36,13 +36,17 @@ def texto_pago(pg: int, pm: int) -> str:
     return NO if not pg else (SIGUIENTE if pm else MISMO)
 
 
-def _ordenes(carpeta: str) -> Iterator[dict[str, Any]]:
+def _ordenes(proceso: str, carpeta: str) -> Iterator[dict[str, Any]]:
     """Una fila por orden: las del mapa (data*.json) y las que no tienen GPS."""
     with open(os.path.join(carpeta, "data.json"), encoding="utf-8") as fh:
         principal = json.load(fh)
     dim = principal["dim"]
     inicio = dt.datetime.strptime(principal["meta"]["fecha_min"], "%Y-%m-%d")
     resultados = dim.get("resultados")
+    # Brigada homologada: en SCR es la actividad (brigada_homologada); en cobros la
+    # actividad es la línea de acción, y la brigada es el tipo de brigada (el plan).
+    brigadas, campo_brigada = (dim["acts"], "a") if proceso == "scr" else (dim["brigs"], "g")
+    cierres = dim.get("cierres")
 
     def de_pts(pts: dict[str, list]) -> Iterator[dict[str, Any]]:
         if "pg" not in pts:
@@ -59,9 +63,13 @@ def _ordenes(carpeta: str) -> Iterator[dict[str, Any]]:
                 "Fecha": fecha.strftime("%Y-%m-%d"),
                 "Municipio": dim["munis"][dim["b_muni"][b]],
                 "Barrio": dim["barrios"][b].split(" | ", 1)[-1],
-                # SCR: la subacción que marcó el técnico. Cobros: el resultado de la gestión.
-                "Resultado": resultados[pts["rg"][i]] if resultados and "rg" in pts else dim["subs"][pts["s"][i]],
+                "Brigada": brigadas[pts[campo_brigada][i]],
+                # JSON de antes de que el ETL trajera el cierre: en cobros la subacción ya está
+                # homologada; en SCR queda vacío hasta la próxima corrida.
+                "Cierre": (cierres[pts["k"][i]] if cierres and "k" in pts
+                           else dim["subs"][pts["s"][i]] if proceso == "cobros" else None),
                 "Causa": dim["causas"][pts["c"][i]],
+                "Resultado gestión": resultados[pts["rg"][i]] if resultados and "rg" in pts else None,
                 "Resultado homologado": dim["estados"][pts["e"][i]],
                 "Reacción de pago": texto_pago(pts["pg"][i], pm[i]),
                 "Fecha último pago": f"{mes_pago:%Y-%m}-{pts['pd'][i]:02d}" if pagado else None,
@@ -81,7 +89,8 @@ def _ordenes(carpeta: str) -> Iterator[dict[str, Any]]:
                 yield {
                     "NIC": str(f["NIC"]), "Orden": f["Orden"], "Fecha": f["Fecha"],
                     "Municipio": f["Municipio"], "Barrio": f["Barrio"].split(" | ", 1)[-1],
-                    "Resultado": f["Subaccion"], "Causa": f["Causa"],
+                    "Brigada": f.get("Brigada homologada", f["Brigada"]), "Cierre": f.get("Cierre"),
+                    "Causa": f["Causa"], "Resultado gestión": None,
                     "Resultado homologado": f["Estado"], "Reacción de pago": f["Reacción de pago"],
                     "Fecha último pago": f["Fecha último pago"], "Valor pagado": f["Valor pagado"],
                     "En mapa": "No",
@@ -95,7 +104,7 @@ def cuenta(filas: list[dict[str, Any]]) -> list[Any]:
 
 
 def generar(proceso: str, carpeta: str, salida: str) -> None:
-    filas = list(_ordenes(carpeta))
+    filas = list(_ordenes(proceso, carpeta))
     nombre = "SCR" if proceso == "scr" else "Cobros"
     mes = lambda k: f"{MESES[int(k[5:7]) - 1]} {k[:4]}"
     anio = sorted({f["Fecha"][:4] for f in filas})
@@ -162,11 +171,13 @@ def generar(proceso: str, carpeta: str, salida: str) -> None:
     hoja("Por barrio", f"Reacción de pago por barrio — {nombre}", ["Municipio", "Barrio", *CAB],
          [[m, b, *cuenta(por_barrio[(m, b)])] for m, b in sorted(por_barrio)], [20, 34, *n])
 
-    detalle = ["NIC", "Orden", "Fecha", "Municipio", "Barrio", "Resultado", "Causa",
+    detalle = ["NIC", "Orden", "Fecha", "Municipio", "Barrio", "Brigada", "Cierre", "Causa",
+               *(["Resultado gestión"] if proceso == "cobros" else []),
                "Resultado homologado", "Reacción de pago", "Fecha último pago", "Valor pagado", "En mapa"]
     filas.sort(key=lambda f: (len(f["NIC"]), f["NIC"], f["Fecha"]))
     hoja("Detalle por NIC", f"Detalle por NIC y orden — {nombre}", detalle,
-         ([f[k] for k in detalle] for f in filas), [14, 14, 12, 18, 30, 34, 28, 16, 18, 14, 14, 9])
+         ([f[k] for k in detalle] for f in filas),
+         [14, 14, 12, 18, 30, 22, 40, 28, *([20] if proceso == "cobros" else []), 16, 18, 14, 14, 9])
 
     ws = wb.create_sheet("Notas")
     ws.column_dimensions["A"].width = 115
@@ -179,8 +190,9 @@ def generar(proceso: str, carpeta: str, salida: str) -> None:
         f"Mismas órdenes que el mapa de {nombre}, más las que no tienen GPS («En mapa» = No). "
         + ("No incluye las órdenes «Sin Clasificar» (cierres sin gestión en terreno)." if proceso == "scr" else ""),
         "Municipio y barrio son los del mapa (corregidos por el GPS de la orden).",
-        "Resultado: " + ("la subacción que registró el técnico." if proceso == "scr" else "el resultado de la gestión.")
-        + " Resultado homologado: Efectiva, Fallida o Perdida. Causa: la causa homologada.",
+        "Brigada: la brigada homologada. Cierre: la subacción homologada. Causa: la causa homologada. "
+        "Resultado homologado: Efectiva, Fallida o Perdida."
+        + (" Resultado gestión: el resultado de la gestión de cobro." if proceso == "cobros" else ""),
         f"Generado el {dt.datetime.now():%Y-%m-%d %H:%M} con los datos del ETL.",
     ]:
         c = WriteOnlyCell(ws, value=texto)
