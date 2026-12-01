@@ -142,16 +142,35 @@ export default function Topbar({
     st.causaSel != null || !st.est.every(Boolean) || st.efOcultas.length > 0 || st.hotspot !== 60 ||
     st.minOrders !== (esCobros ? 1 : 10);
 
-  const [exportando, setExportando] = React.useState(false);
+  // Qué reporte se está armando ("operativo" / "reaccion"), en qué fase va y hace cuánto:
+  // Cobros tarda minutos y sin esto el usuario no sabe si el botón hizo algo.
+  const [exportando, setExportando] = React.useState("");
+  const [fase, setFase] = React.useState("");
+  const [segundos, setSegundos] = React.useState(0);
   const [errorExport, setErrorExport] = React.useState("");
+  const [listo, setListo] = React.useState(false);
+  React.useEffect(() => {
+    if (!exportando) return;
+    const inicio = Date.now();
+    const reloj = setInterval(() => setSegundos(Math.floor((Date.now() - inicio) / 1000)), 1000);
+    return () => clearInterval(reloj);
+  }, [exportando]);
+  React.useEffect(() => {
+    if (!listo) return;
+    const t = setTimeout(() => setListo(false), 5000);
+    return () => clearTimeout(t);
+  }, [listo]);
 
   // El backend responde 202 mientras arma el libro: Cobros tarda minutos.
   // `tipo`: "operativo" o "reaccion" (reacción de pago por mes, estado, barrio y NIC).
   const descargarReporte = async (tipo, archivo) => {
     const api = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
     const url = `${api}/api/v1/reportes/${proceso}?tipo=${tipo}`;
-    setExportando(true);
+    setExportando(tipo);
+    setSegundos(0);
+    setFase("Generando");
     setErrorExport("");
+    setListo(false);
     try {
       let res = await fetch(url);
       while (res.status === 202) {
@@ -162,16 +181,18 @@ export default function Topbar({
         const cuerpo = await res.json().catch(() => null);
         throw new Error(cuerpo?.detail || `El servidor respondió ${res.status}`);
       }
+      setFase("Descargando");
       const blob = URL.createObjectURL(await res.blob());
       const enlace = document.createElement("a");
       enlace.href = blob;
       enlace.download = `${archivo}_${proceso.toUpperCase()}.xlsx`;
       enlace.click();
       URL.revokeObjectURL(blob);
+      setListo(true);
     } catch (err) {
       setErrorExport(err.message || "No se pudo generar el reporte");
     } finally {
-      setExportando(false);
+      setExportando("");
     }
   };
 
@@ -329,9 +350,26 @@ export default function Topbar({
           </span>
         )}
 
-        {(exportando || errorExport) && (
-          <span className={`hd-fresh ${errorExport ? "warn" : ""}`} title={errorExport || undefined} aria-live="polite">
-            {errorExport ? "No se pudo generar el Excel" : "Generando Excel…"}
+        {(exportando || errorExport || listo) && (
+          <span
+            className={`hd-fresh ${errorExport ? "warn" : ""}`}
+            title={errorExport || (exportando ? "El servidor arma el libro y lo descarga solo al terminar" : undefined)}
+            role="status"
+            aria-live="polite"
+          >
+            {errorExport ? (
+              "No se pudo generar el Excel"
+            ) : listo ? (
+              "Excel descargado"
+            ) : (
+              <>
+                <span className="mm-spin" aria-hidden="true" />
+                {fase} {exportando === "reaccion" ? "reacción de pago" : "reporte"} ·{" "}
+                {Math.floor(segundos / 60)}:{String(segundos % 60).padStart(2, "0")}
+                {/* Medido: SCR ~3 min, Cobros ~6 min la primera vez del día; luego sale de caché. */}
+                <span className="hd-fresh-nota">puede tardar hasta {esCobros ? 6 : 3} min</span>
+              </>
+            )}
           </span>
         )}
 
@@ -339,22 +377,32 @@ export default function Topbar({
           type="button"
           className="hd-ico"
           onClick={() => descargarReporte("operativo", "Reporte_Operativo")}
-          disabled={exportando}
+          disabled={!!exportando}
+          aria-busy={exportando === "operativo"}
           aria-label={`Descargar reporte de ${esCobros ? "Cobros" : "SCR"} en Excel`}
           title="Descargar reporte en Excel"
         >
-          <Download size={16} strokeWidth={2.2} aria-hidden="true" />
+          {exportando === "operativo" ? (
+            <span className="mm-spin" aria-hidden="true" />
+          ) : (
+            <Download size={16} strokeWidth={2.2} aria-hidden="true" />
+          )}
         </button>
 
         <button
           type="button"
           className="hd-ico"
           onClick={() => descargarReporte("reaccion", "Reaccion_Pago")}
-          disabled={exportando}
+          disabled={!!exportando}
+          aria-busy={exportando === "reaccion"}
           aria-label={`Descargar reacción de pago de ${esCobros ? "Cobros" : "SCR"} en Excel`}
           title="Descargar reacción de pago en Excel (por mes, estado, barrio y NIC)"
         >
-          <HandCoins size={16} strokeWidth={2.2} aria-hidden="true" />
+          {exportando === "reaccion" ? (
+            <span className="mm-spin" aria-hidden="true" />
+          ) : (
+            <HandCoins size={16} strokeWidth={2.2} aria-hidden="true" />
+          )}
         </button>
 
         {onRefresh && (

@@ -59,7 +59,8 @@ def _ordenes(proceso: str, carpeta: str) -> Iterator[dict[str, Any]]:
             mes_pago = (fecha.replace(day=1) + dt.timedelta(days=32)) if pm[i] else fecha
             yield {
                 "NIC": str(pts["nic"][i]),
-                "Orden": pts["n"][i],
+                # Texto y no número: es un código, y con formato de miles salía con puntos.
+                "Orden": str(pts["n"][i]),
                 "Fecha": fecha.strftime("%Y-%m-%d"),
                 "Municipio": dim["munis"][dim["b_muni"][b]],
                 "Barrio": dim["barrios"][b].split(" | ", 1)[-1],
@@ -68,7 +69,6 @@ def _ordenes(proceso: str, carpeta: str) -> Iterator[dict[str, Any]]:
                 # homologada; en SCR queda vacío hasta la próxima corrida.
                 "Cierre": (cierres[pts["k"][i]] if cierres and "k" in pts
                            else dim["subs"][pts["s"][i]] if proceso == "cobros" else None),
-                "Causa": dim["causas"][pts["c"][i]],
                 "Resultado gestión": resultados[pts["rg"][i]] if resultados and "rg" in pts else None,
                 "Resultado homologado": dim["estados"][pts["e"][i]],
                 "Reacción de pago": texto_pago(pts["pg"][i], pm[i]),
@@ -87,10 +87,10 @@ def _ordenes(proceso: str, carpeta: str) -> Iterator[dict[str, Any]]:
         with open(ruta, encoding="utf-8") as fh:
             for f in json.load(fh)["filas"]:
                 yield {
-                    "NIC": str(f["NIC"]), "Orden": f["Orden"], "Fecha": f["Fecha"],
+                    "NIC": str(f["NIC"]), "Orden": str(f["Orden"]), "Fecha": f["Fecha"],
                     "Municipio": f["Municipio"], "Barrio": f["Barrio"].split(" | ", 1)[-1],
                     "Brigada": f.get("Brigada homologada", f["Brigada"]), "Cierre": f.get("Cierre"),
-                    "Causa": f["Causa"], "Resultado gestión": None,
+                    "Resultado gestión": None,
                     "Resultado homologado": f["Estado"], "Reacción de pago": f["Reacción de pago"],
                     "Fecha último pago": f["Fecha último pago"], "Valor pagado": f["Valor pagado"],
                     "En mapa": "No",
@@ -171,13 +171,13 @@ def generar(proceso: str, carpeta: str, salida: str) -> None:
     hoja("Por barrio", f"Reacción de pago por barrio — {nombre}", ["Municipio", "Barrio", *CAB],
          [[m, b, *cuenta(por_barrio[(m, b)])] for m, b in sorted(por_barrio)], [20, 34, *n])
 
-    detalle = ["NIC", "Orden", "Fecha", "Municipio", "Barrio", "Brigada", "Cierre", "Causa",
+    detalle = ["NIC", "Orden", "Fecha", "Municipio", "Barrio", "Brigada", "Cierre",
                *(["Resultado gestión"] if proceso == "cobros" else []),
                "Resultado homologado", "Reacción de pago", "Fecha último pago", "Valor pagado", "En mapa"]
     filas.sort(key=lambda f: (len(f["NIC"]), f["NIC"], f["Fecha"]))
     hoja("Detalle por NIC", f"Detalle por NIC y orden — {nombre}", detalle,
          ([f[k] for k in detalle] for f in filas),
-         [14, 14, 12, 18, 30, 22, 40, 28, *([20] if proceso == "cobros" else []), 16, 18, 14, 14, 9])
+         [14, 14, 12, 18, 30, 22, 40, *([20] if proceso == "cobros" else []), 16, 18, 14, 14, 9])
 
     ws = wb.create_sheet("Notas")
     ws.column_dimensions["A"].width = 115
@@ -190,7 +190,7 @@ def generar(proceso: str, carpeta: str, salida: str) -> None:
         f"Mismas órdenes que el mapa de {nombre}, más las que no tienen GPS («En mapa» = No). "
         + ("No incluye las órdenes «Sin Clasificar» (cierres sin gestión en terreno)." if proceso == "scr" else ""),
         "Municipio y barrio son los del mapa (corregidos por el GPS de la orden).",
-        "Brigada: la brigada homologada. Cierre: la subacción homologada. Causa: la causa homologada. "
+        "Brigada: la brigada homologada. Cierre: la subacción homologada. "
         "Resultado homologado: Efectiva, Fallida o Perdida."
         + (" Resultado gestión: el resultado de la gestión de cobro." if proceso == "cobros" else ""),
         f"Generado el {dt.datetime.now():%Y-%m-%d %H:%M} con los datos del ETL.",

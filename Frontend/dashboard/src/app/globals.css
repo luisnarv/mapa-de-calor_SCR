@@ -175,6 +175,7 @@ select.hd-proceso{width:auto;min-width:60px;flex:0 0 auto;padding:0 4px;
 .hd-fresh{display:flex;align-items:center;gap:6px;font-size:12px;padding:5px 10px;
   border-radius:999px;white-space:nowrap;color:var(--hd-fresh-tx);background:var(--hd-fresh-bg)}
 .hd-fresh.warn{background:var(--hd-warn-bg);color:var(--hd-warn-tx)}
+.hd-fresh-nota{opacity:.7}
 .hd-ico{width:30px;height:30px;flex:0 0 30px;padding:0;display:flex;
   align-items:center;justify-content:center;background:transparent;
   border:1px solid var(--hd-ico-line);border-radius:var(--r-sm);
